@@ -209,6 +209,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                     l,
                                   )
                               : null,
+                          onExpiryReturn: (shopType != ShopType.stationery &&
+                                  shopType != ShopType.library &&
+                                  summary.expiryAlerts.isNotEmpty)
+                              ? () => _showExpiryReturnDialog(
+                                    context,
+                                    summary.expiryAlerts,
+                                    shop.shop?.shopName ?? 'ShopWise',
+                                    l,
+                                  )
+                              : null,
                         ),
                         const SizedBox(height: 10),
                       ],
@@ -589,6 +599,7 @@ class _DailyAssistantBanner extends StatelessWidget {
     required this.expiryCount,
     required this.l,
     this.onOrderList,
+    this.onExpiryReturn,
   });
 
   final double todaySales;
@@ -597,6 +608,7 @@ class _DailyAssistantBanner extends StatelessWidget {
   final int expiryCount;
   final AppLocalizations l;
   final VoidCallback? onOrderList;
+  final VoidCallback? onExpiryReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -643,22 +655,82 @@ class _DailyAssistantBanner extends StatelessWidget {
             ),
           ),
           if (onOrderList != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             TextButton(
               onPressed: onOrderList,
               style: TextButton.styleFrom(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: Text(l.isBn ? 'অর্ডার লিস্ট' : 'Order List'),
+              child: Text(l.isBn ? 'অর্ডার' : 'Order'),
+            ),
+          ],
+          if (onExpiryReturn != null) ...[
+            const SizedBox(width: 4),
+            TextButton(
+              onPressed: onExpiryReturn,
+              style: TextButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(l.isBn ? 'রিটার্ন' : 'Return'),
             ),
           ],
         ],
       ),
     );
   }
+}
+
+Future<void> _showExpiryReturnDialog(
+  BuildContext context,
+  List<ExpiryAlert> alerts,
+  String shopName,
+  AppLocalizations l,
+) async {
+  final lines = alerts.map((a) {
+    final days = a.daysUntilExpiry;
+    return '• ${a.productName} (${l.isBn ? 'ব্যাচ' : 'Batch'}: ${a.batchNumber}, ${l.isBn ? 'বাকি' : 'Left'}: $days ${l.isBn ? 'দিন' : 'd'})';
+  }).join('\n');
+  final returnText = l.isBn
+      ? '⚠️ *$shopName — মেয়াদোত্তীর্ণ/রিটার্ন লিস্ট*\n'
+          'নিচের ব্যাচগুলোর মেয়াদ শেষ হতে চলেছে (রিটার্ন/এক্সচেঞ্জ প্রয়োজন):\n'
+          '----------------\n'
+          '$lines\n'
+          '----------------'
+      : '⚠️ *$shopName — Expiry Return List*\n'
+          'The following batches are expiring soon (return/exchange needed):\n'
+          '----------------\n'
+          '$lines\n'
+          '----------------';
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.isBn ? 'মেয়াদ রিটার্ন লিস্ট' : 'Expiry Return List'),
+      content: SingleChildScrollView(child: Text(returnText)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(l.isBn ? 'বন্ধ করুন' : 'Close'),
+        ),
+        FilledButton.icon(
+          onPressed: () async {
+            final uri = Uri.parse(
+              'https://wa.me/?text=${Uri.encodeComponent(returnText)}',
+            );
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          },
+          icon: const Icon(Icons.chat_outlined, size: 18),
+          label: Text(l.isBn ? 'WhatsApp রিটার্ন' : 'Send on WhatsApp'),
+        ),
+      ],
+    ),
+  );
 }
 
 Future<void> _showSupplierOrderDialog(

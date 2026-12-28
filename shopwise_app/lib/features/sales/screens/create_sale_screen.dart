@@ -855,6 +855,57 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
     );
   }
 
+  Future<void> _editByAmount(_SaleCartLine line) async {
+    final isBn = ref.read(appLocalizationsProvider).isBn;
+    final ctrl = TextEditingController();
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isBn
+              ? '${line.product.name} — কত টাকার?'
+              : '${line.product.name} — Enter Amount (৳)',
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            prefixText: '৳ ',
+            hintText: isBn ? 'যেমন: ৫০' : 'e.g. 50',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(isBn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = double.tryParse(ctrl.text.trim());
+              Navigator.of(ctx).pop(parsed);
+            },
+            child: Text(isBn ? 'হিসাব করুন' : 'Apply'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (amount == null || amount <= 0 || !mounted) return;
+    final stockCents = _toQuantityCents(line.product.availableStock);
+    final calculatedCents =
+        ((amount / line.product.sellingPrice) * 100).round();
+    final clamped = calculatedCents.clamp(1, stockCents > 0 ? stockCents : 1);
+    setState(() {
+      _cart[line.product.id] = _SaleCartLine(
+        product: line.product,
+        quantityCents: clamped,
+      );
+    });
+    _syncDefaultPaidAmount();
+  }
+
   Widget _cartItem(_SaleCartLine line) {
     final isLibrary = ref.read(shopTypeProvider) == ShopType.library;
     final lineTotal = _lineTotalCents(
@@ -889,6 +940,15 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
                 ],
               ),
             ),
+            if (!isLibrary && line.product.sellingPrice > 0)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: ref.read(appLocalizationsProvider).isBn
+                    ? 'টাকা দিয়ে ওজন/পরিমাণ'
+                    : 'Set by amount (৳)',
+                onPressed: () => _editByAmount(line),
+                icon: const Icon(Icons.calculate_outlined, size: 20),
+              ),
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: '\u098f\u0995 \u0995\u09ae\u09be\u09a8',

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/shopwise_palette.dart';
 import '../../../repositories/library_issue_repository.dart';
 
@@ -76,26 +77,66 @@ class LibraryIssueHistoryScreen extends StatelessWidget {
               final dueDate = (data['due_date'] as Timestamp?)?.toDate();
               final overdue =
                   issued && dueDate != null && dueDate.isBefore(DateTime.now());
+              final overdueDays = overdue
+                  ? DateTime(today.year, today.month, today.day)
+                      .difference(
+                        DateTime(dueDate.year, dueDate.month, dueDate.day),
+                      )
+                      .inDays
+                  : 0;
+              final lateFee = overdueDays > 0 ? overdueDays * 5 : 0;
+              final bookTitle = data['product_name']?.toString() ?? 'বই';
+              final memberName = data['member_name']?.toString() ?? 'সদস্য';
               return Card(
                 child: ListTile(
                   leading: Icon(issued ? Icons.menu_book : Icons.check_circle,
                       color: issued
                           ? (overdue ? Colors.red : context.shopColors.primary)
                           : Colors.green),
-                  title: Text(data['product_name']?.toString() ?? 'বই'),
+                  title: Text(bookTitle),
                   subtitle: Text([
-                    'সদস্য: ${data['member_name'] ?? '—'}',
+                    'সদস্য: $memberName',
                     'কপি: ${data['quantity'] ?? 0}',
                     if (dueDate != null) 'ফেরতের তারিখ: ${_date(dueDate)}',
-                    overdue
-                        ? 'ফেরতের সময় পেরিয়েছে'
-                        : (issued ? 'ইস্যু করা আছে' : 'ফেরত নেওয়া হয়েছে'),
+                    if (overdueDays > 0)
+                      '$overdueDays দিন দেরি · আনুমানিক জরিমানা ৳$lateFee'
+                    else if (overdue)
+                      'ফেরতের সময় পেরিয়েছে'
+                    else
+                      (issued ? 'ইস্যু করা আছে' : 'ফেরত নেওয়া হয়েছে'),
                   ].join(' • ')),
                   isThreeLine: true,
                   trailing: issued
-                      ? TextButton(
-                          onPressed: () => _return(context, repository, doc.id),
-                          child: const Text('ফেরত নিন'))
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'WhatsApp রিমাইন্ডার',
+                              icon: Icon(
+                                Icons.chat_outlined,
+                                size: 20,
+                                color: context.shopColors.success,
+                              ),
+                              onPressed: () async {
+                                final msg = overdueDays > 0
+                                    ? 'আসসালামু আলাইকুম $memberName, আপনার ইস্যু করা "$bookTitle" বইটির ফেরতের তারিখ (${_date(dueDate!)}) $overdueDays দিন পেরিয়ে গেছে (জরিমানা ৳$lateFee)। অনুগ্রহ করে দ্রুত ফেরত দিন।'
+                                    : 'আসসালামু আলাইকুম $memberName, আপনার ইস্যু করা "$bookTitle" বইটি${dueDate != null ? ' ${_date(dueDate)} তারিখের মধ্যে' : ''} ফেরত দেওয়ার অনুরোধ রইল।';
+                                final uri = Uri.parse(
+                                  'https://wa.me/?text=${Uri.encodeComponent(msg)}',
+                                );
+                                await launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              },
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  _return(context, repository, doc.id),
+                              child: const Text('ফেরত নিন'),
+                            ),
+                          ],
+                        )
                       : const Icon(Icons.done),
                 ),
               );
