@@ -7,7 +7,6 @@ import '../models/customer_model.dart';
 import '../repositories/customer_repository.dart';
 
 class CustomerState {
-
   const CustomerState({
     this.customers = const [],
     this.isLoading = false,
@@ -109,7 +108,8 @@ class CustomerNotifier extends StateNotifier<CustomerState> {
     } catch (error) {
       state = state.copyWith(
         isSubmitting: false,
-        error: error is ApiException ? error.message : 'গ্রাহক আপডেট করা যায়নি',
+        error:
+            error is ApiException ? error.message : 'গ্রাহক আপডেট করা যায়নি',
       );
       return false;
     }
@@ -124,7 +124,9 @@ class CustomerNotifier extends StateNotifier<CustomerState> {
     } catch (error) {
       state = state.copyWith(
         isSubmitting: false,
-        error: error is ApiException ? error.message : 'গ্রাহক মুছতে সমস্যা হয়েছে',
+        error: error is ApiException
+            ? error.message
+            : 'গ্রাহক মুছতে সমস্যা হয়েছে',
       );
       return false;
     }
@@ -135,10 +137,11 @@ class CustomerNotifier extends StateNotifier<CustomerState> {
   // ---------------------------------------------------------------------------
 
   /// Records a payment from the customer. Returns the updated model on success.
-  Future<CustomerModel?> recordPayment(String docId, double amount) async {
+  Future<CustomerModel?> recordPayment(String docId, double amount,
+      {String method = 'cash'}) async {
     state = state.copyWith(isSubmitting: true);
     try {
-      final updated = await _repo.recordPayment(docId, amount);
+      final updated = await _repo.recordPayment(docId, amount, method: method);
       state = state.copyWith(
         isSubmitting: false,
         successMessage: 'পেমেন্ট সফলভাবে রেকর্ড হয়েছে',
@@ -167,5 +170,5 @@ final customerRepositoryProvider = Provider<CustomerRepository>(
   (ref) => CustomerRepository(),
 );
 
-final customerProvider =
-    StateNotifierProvider<CustomerNotifier, CustomerState>((ref) => CustomerNotifier(ref.watch(customerRepositoryProvider)));
+final customerProvider = StateNotifierProvider<CustomerNotifier, CustomerState>(
+    (ref) => CustomerNotifier(ref.watch(customerRepositoryProvider)));

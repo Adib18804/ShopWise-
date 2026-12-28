@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/feedback_model.dart';
 import '../../../providers/feedback_provider.dart';
 import '../../../providers/language_provider.dart';
@@ -35,11 +35,17 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     if (!mounted) return;
     final result = ref.read(feedbackSubmitProvider);
     final error = result.hasError ? result.error.toString() : null;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(error ??
-          (isBn ? 'আপনার মতামত পাঠানো হয়েছে।' : 'Your feedback was sent.'),),
-      backgroundColor: error == null ? AppColors.success : AppColors.error,
-    ),);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              (isBn ? 'আপনার মতামত পাঠানো হয়েছে।' : 'Your feedback was sent.'),
+        ),
+        backgroundColor: error == null
+            ? context.shopColors.success
+            : context.shopColors.error,
+      ),
+    );
     if (error == null) _messageController.clear();
   }
 
@@ -50,21 +56,21 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     final feedbackState = ref.watch(myFeedbackProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         title: Text(l.isBn ? 'সহায়তা ও মতামত' : 'Help & Support'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Card(
             elevation: 0,
-            color: AppColors.surface,
+            color: context.shopColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(color: context.shopColors.border),
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -103,7 +109,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                       onChanged: submitState.isLoading
                           ? null
                           : (value) {
-                              if (value != null) setState(() => _category = value);
+                              if (value != null)
+                                setState(() => _category = value);
                             },
                     ),
                     const SizedBox(height: 12),
@@ -130,11 +137,10 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                     ),
                     const SizedBox(height: 8),
                     FilledButton.icon(
-                      onPressed: submitState.isLoading
-                          ? null
-                          : () => _submit(l.isBn),
+                      onPressed:
+                          submitState.isLoading ? null : () => _submit(l.isBn),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.accent,
+                        backgroundColor: context.shopColors.accent,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
                       icon: submitState.isLoading
@@ -169,7 +175,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
             error: (error, _) => _InfoCard(
               icon: Icons.cloud_off_rounded,
               message: error.toString(),
-              color: AppColors.error,
+              color: context.shopColors.error,
             ),
             data: (items) => items.isEmpty
                 ? _InfoCard(
@@ -177,7 +183,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                     message: l.isBn
                         ? 'এখনও কোনো মতামত পাঠানো হয়নি।'
                         : 'You have not sent any feedback yet.',
-                    color: AppColors.primary,
+                    color: context.shopColors.primary,
                   )
                 : Column(
                     children: items
@@ -210,7 +216,7 @@ class _FeedbackCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.shopColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -222,12 +228,14 @@ class _FeedbackCard extends StatelessWidget {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _Tag(label: category, color: AppColors.primary),
+                _Tag(label: category, color: context.shopColors.primary),
                 _Tag(
                   label: resolved
                       ? (isBn ? 'সমাধান হয়েছে' : 'Resolved')
                       : (isBn ? 'অপেক্ষমাণ' : 'Pending'),
-                  color: resolved ? AppColors.success : AppColors.accent,
+                  color: resolved
+                      ? context.shopColors.success
+                      : context.shopColors.accent,
                 ),
               ],
             ),
@@ -237,15 +245,15 @@ class _FeedbackCard extends StatelessWidget {
             Text(
               DateFormat('dd MMM yyyy, hh:mm a').format(item.createdAt),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.shopColors.textSecondary,
                   ),
             ),
             if (item.adminResponse.isNotEmpty) ...[
               const Divider(height: 20),
               Text(
                 isBn ? 'ShopWise-এর উত্তর' : 'ShopWise response',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: context.shopColors.primary,
                   fontWeight: FontWeight.w700,
                 ),
               ),

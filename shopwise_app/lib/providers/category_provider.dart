@@ -6,7 +6,6 @@ import '../services/category_service.dart';
 
 /// Category state
 class CategoryState {
-
   CategoryState({
     this.categories = const [],
     this.isLoading = false,
@@ -23,23 +22,23 @@ class CategoryState {
     bool? isLoading,
     bool? isRefreshing,
     String? error,
-  }) => CategoryState(
-      categories: categories ?? this.categories,
-      isLoading: isLoading ?? this.isLoading,
-      isRefreshing: isRefreshing ?? this.isRefreshing,
-      error: error,
-    );
+  }) =>
+      CategoryState(
+        categories: categories ?? this.categories,
+        isLoading: isLoading ?? this.isLoading,
+        isRefreshing: isRefreshing ?? this.isRefreshing,
+        error: error,
+      );
 
   CategoryState clearError() => CategoryState(
-      categories: categories,
-      isLoading: isLoading,
-      isRefreshing: isRefreshing,
-    );
+        categories: categories,
+        isLoading: isLoading,
+        isRefreshing: isRefreshing,
+      );
 }
 
 /// Category state notifier
 class CategoryNotifier extends StateNotifier<CategoryState> {
-
   CategoryNotifier(this._categoryService) : super(CategoryState());
   final CategoryService _categoryService;
 
@@ -161,7 +160,8 @@ class CategoryNotifier extends StateNotifier<CategoryState> {
 }
 
 /// Category service provider
-final categoryServiceProvider = Provider<CategoryService>((ref) => CategoryService());
+final categoryServiceProvider =
+    Provider<CategoryService>((ref) => CategoryService());
 
 /// Category state provider
 final categoryProvider =

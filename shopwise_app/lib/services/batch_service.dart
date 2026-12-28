@@ -29,6 +29,9 @@ class BatchService {
   CollectionReference<Map<String, dynamic>> get _batchesRef =>
       _firestore.collection('shops').doc(_uid).collection('batches');
 
+  CollectionReference<Map<String, dynamic>> get _stockTransactionsRef =>
+      _firestore.collection('shops').doc(_uid).collection('stock_transactions');
+
   // ---------------------------------------------------------------------------
   // Public API (contract unchanged from the old Dio version)
   // ---------------------------------------------------------------------------
@@ -44,9 +47,8 @@ class BatchService {
       final batchSnap =
           await _batchesRef.where('product_id', isEqualTo: productDocId).get();
 
-      var batches = batchSnap.docs
-          .map((d) => _batchToLegacyMap(d, productId))
-          .toList();
+      var batches =
+          batchSnap.docs.map((d) => _batchToLegacyMap(d, productId)).toList();
 
       if (!includeDepleted) {
         batches = batches
@@ -73,7 +75,10 @@ class BatchService {
   /// the product list and Smart Assistant insights stay in sync.
   Future<BatchModel> addBatch({
     required int productId,
-    required DateTime purchaseDate, required double quantity, required double purchasePrice, String? batchNumber,
+    required DateTime purchaseDate,
+    required double quantity,
+    required double purchasePrice,
+    String? batchNumber,
     DateTime? expiryDate,
   }) async {
     try {
@@ -101,17 +106,30 @@ class BatchService {
 
       // Use a batch write so both the new batch doc and the total_stock
       // increment happen atomically.
-      final writeBatch = _firestore.batch();
-      writeBatch.set(_batchesRef.doc(), batchData);
-      writeBatch.set(
-        _productsRef.doc(productDocId),
-        {
-          'total_stock': FieldValue.increment(quantity),
+      final productRef = _productsRef.doc(productDocId);
+      final batchRef = _batchesRef.doc();
+      final historyRef = _stockTransactionsRef.doc();
+      await _firestore.runTransaction((tx) async {
+        final productSnap = await tx.get(productRef);
+        if (!productSnap.exists)
+          throw ApiException(message: 'পণ্য পাওয়া যায়নি');
+        final currentStock =
+            (productSnap.data()?['total_stock'] as num?)?.toDouble() ?? 0;
+        tx.set(batchRef, batchData);
+        tx.update(productRef, {
+          'total_stock': currentStock + quantity,
           'updated_at': Timestamp.fromDate(now),
-        },
-        SetOptions(merge: true),
-      );
-      await writeBatch.commit();
+        });
+        tx.set(historyRef, {
+          'product_id': productDocId,
+          'batch_id': batchRef.id,
+          'batch_number': batchNumber?.trim(),
+          'transaction_type': 'PURCHASE',
+          'quantity': quantity,
+          'notes': 'নতুন স্টক যোগ',
+          'created_at': Timestamp.fromDate(now),
+        });
+      });
 
       // The provider calls load() after this, so a minimal model is fine.
       return BatchModel(
@@ -148,7 +166,9 @@ class BatchService {
 
   /// Applies a map of legacy-keyed changes (e.g. `{'quantity': 5.0}`) to a batch.
   Future<BatchModel> updateBatch(
-      int batchId, Map<String, dynamic> changes,) async {
+    int batchId,
+    Map<String, dynamic> changes,
+  ) async {
     try {
       final uid = _uid;
       final docId = await _resolveBatchDocId(batchId);
@@ -185,8 +205,52 @@ class BatchService {
         }
       }
 
-      await _batchesRef.doc(docId).set(data, SetOptions(merge: true));
-      final doc = await _batchesRef.doc(docId).get();
+      final batchRef = _batchesRef.doc(docId);
+      await _firestore.runTransaction((tx) async {
+        final batchSnap = await tx.get(batchRef);
+        if (!batchSnap.exists)
+          throw ApiException(message: 'ব্যাচ পাওয়া যায়নি');
+        final batchData = batchSnap.data()!;
+        final productId = batchData['product_id'] as String?;
+        if (productId == null || productId.isEmpty) {
+          throw ApiException(message: 'ব্যাচের পণ্য খুঁজে পাওয়া যায়নি');
+        }
+        final productRef = _productsRef.doc(productId);
+        final productSnap = await tx.get(productRef);
+        if (!productSnap.exists)
+          throw ApiException(message: 'পণ্য পাওয়া যায়নি');
+
+        final oldQuantity = (batchData['quantity'] as num?)?.toDouble() ?? 0;
+        final newQuantity =
+            (data['quantity'] as num?)?.toDouble() ?? oldQuantity;
+        final oldActive = batchData['is_active'] as bool? ?? true;
+        final newActive = data['is_active'] as bool? ?? oldActive;
+        final oldContribution = oldActive ? oldQuantity : 0.0;
+        final newContribution = newActive ? newQuantity : 0.0;
+        final delta = newContribution - oldContribution;
+
+        tx.update(batchRef, data);
+        if (delta.abs() > 0.000001) {
+          final currentStock =
+              (productSnap.data()?['total_stock'] as num?)?.toDouble() ?? 0;
+          tx.update(productRef, {
+            'total_stock':
+                (currentStock + delta).clamp(0.0, double.infinity).toDouble(),
+            'updated_at': Timestamp.fromDate(now),
+          });
+          tx.set(_stockTransactionsRef.doc(), {
+            'product_id': productId,
+            'batch_id': docId,
+            'batch_number': data['batch_number'] ?? batchData['batch_number'],
+            'transaction_type': delta > 0 ? 'ADJUSTMENT_IN' : 'ADJUSTMENT_OUT',
+            'quantity': delta.abs(),
+            'notes':
+                newActive ? 'ব্যাচের পরিমাণ সমন্বয়' : 'ব্যাচ বন্ধ করা হয়েছে',
+            'created_at': Timestamp.fromDate(now),
+          });
+        }
+      });
+      final doc = await batchRef.get();
       return BatchModel.fromFirestore(doc, shopId: uid);
     } on ApiException {
       rethrow;
@@ -197,14 +261,7 @@ class BatchService {
 
   Future<void> deactivateBatch(int batchId) async {
     try {
-      final docId = await _resolveBatchDocId(batchId);
-      await _batchesRef.doc(docId).set(
-        {
-          'is_active': false,
-          'updated_at': Timestamp.fromDate(DateTime.now().toUtc()),
-        },
-        SetOptions(merge: true),
-      );
+      await updateBatch(batchId, {'is_active': false});
     } on ApiException {
       rethrow;
     } catch (error) {
@@ -212,9 +269,35 @@ class BatchService {
     }
   }
 
-  /// Stock history. The prototype has no separate transactions collection so an
-  /// empty list is returned — the screen shows "no history yet" gracefully.
-  Future<Map<String, dynamic>> getStockHistory(int productId) async => {'transactions': <Map<String, dynamic>>[]};
+  /// Stock changes, newest first.
+  Future<Map<String, dynamic>> getStockHistory(int productId) async {
+    try {
+      final productDocId = await _resolveProductDocId(productId);
+      final snap = await _stockTransactionsRef
+          .where('product_id', isEqualTo: productDocId)
+          .get();
+      final docs = snap.docs.toList()
+        ..sort((a, b) {
+          final aDate = _tsToDate(a.data()['created_at']) ?? DateTime(1970);
+          final bDate = _tsToDate(b.data()['created_at']) ?? DateTime(1970);
+          return bDate.compareTo(aDate);
+        });
+      return {
+        'transactions': docs.map((doc) {
+          final data = doc.data();
+          final createdAt = _tsToDate(data['created_at']);
+          return {
+            ...data,
+            'created_at': createdAt?.toIso8601String(),
+          };
+        }).toList(),
+      };
+    } on ApiException {
+      rethrow;
+    } catch (error) {
+      throw _mapError(error);
+    }
+  }
 
   /// FEFO recommendation: active batches with remaining stock, sorted
   /// earliest-expiry first, no-expiry batches last.
@@ -346,7 +429,8 @@ class BatchService {
   ApiException _mapError(Object error) {
     if (error is FirebaseException) {
       return ApiException(
-          message: error.message ?? 'স্টক তথ্য লোড করা যায়নি',);
+        message: error.message ?? 'স্টক তথ্য লোড করা যায়নি',
+      );
     }
     return ApiException(message: 'স্টক তথ্য লোড করা যায়নি');
   }

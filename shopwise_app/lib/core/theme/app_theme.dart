@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'app_colors.dart';
+import 'shopwise_palette.dart';
 
 /// ShopWise Material 3 theme.
 ///
@@ -84,48 +85,93 @@ class AppTheme {
   static const TextTheme _textTheme = TextTheme(
     // Display — big hero numbers
     displayLarge: TextStyle(
-        fontSize: 57, fontWeight: FontWeight.w300, color: AppColors.textPrimary,),
+      fontSize: 57,
+      fontWeight: FontWeight.w300,
+      color: AppColors.textPrimary,
+    ),
     displayMedium: TextStyle(
-        fontSize: 45, fontWeight: FontWeight.w300, color: AppColors.textPrimary,),
+      fontSize: 45,
+      fontWeight: FontWeight.w300,
+      color: AppColors.textPrimary,
+    ),
     displaySmall: TextStyle(
-        fontSize: 36, fontWeight: FontWeight.w400, color: AppColors.textPrimary,),
+      fontSize: 36,
+      fontWeight: FontWeight.w400,
+      color: AppColors.textPrimary,
+    ),
     // Headline — section titles
     headlineLarge: TextStyle(
-        fontSize: 32, fontWeight: FontWeight.w700, color: AppColors.textPrimary,),
+      fontSize: 32,
+      fontWeight: FontWeight.w700,
+      color: AppColors.textPrimary,
+    ),
     headlineMedium: TextStyle(
-        fontSize: 26, fontWeight: FontWeight.w600, color: AppColors.textPrimary,),
+      fontSize: 26,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    ),
     headlineSmall: TextStyle(
-        fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.textPrimary,),
+      fontSize: 22,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    ),
     // Title — card titles, screen titles
     titleLarge: TextStyle(
-        fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary,),
+      fontSize: 18,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    ),
     titleMedium: TextStyle(
-        fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary,),
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    ),
     titleSmall: TextStyle(
-        fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary,),
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+    ),
     // Body — main content
     bodyLarge: TextStyle(
-        fontSize: 16, fontWeight: FontWeight.w400, color: AppColors.textPrimary,),
+      fontSize: 16,
+      fontWeight: FontWeight.w400,
+      color: AppColors.textPrimary,
+    ),
     bodyMedium: TextStyle(
-        fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.textPrimary,),
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      color: AppColors.textPrimary,
+    ),
     bodySmall: TextStyle(
-        fontSize: 12, fontWeight: FontWeight.w400,
-        color: AppColors.textSecondary,),
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      color: AppColors.textSecondary,
+    ),
     // Label — badges, chips, buttons
     labelLarge: TextStyle(
-        fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
-        letterSpacing: 0.1,),
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: AppColors.textPrimary,
+      letterSpacing: 0.1,
+    ),
     labelMedium: TextStyle(
-        fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary,
-        letterSpacing: 0.5,),
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      color: AppColors.textSecondary,
+      letterSpacing: 0.5,
+    ),
     labelSmall: TextStyle(
-        fontSize: 11, fontWeight: FontWeight.w500,
-        color: AppColors.textSecondary, letterSpacing: 0.5,),
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      color: AppColors.textSecondary,
+      letterSpacing: 0.5,
+    ),
   );
 
   // ── Full ThemeData ─────────────────────────────────────────────────────────
   static ThemeData get light => ThemeData(
         useMaterial3: true,
+        extensions: const [ShopWisePalette.light],
         colorScheme: _colorScheme,
         scaffoldBackgroundColor: AppColors.background,
         textTheme: _textTheme,
@@ -138,8 +184,7 @@ class AppTheme {
           scrolledUnderElevation: 1,
           shadowColor: AppColors.border,
           titleTextStyle: _textTheme.titleLarge,
-          iconTheme:
-              const IconThemeData(color: AppColors.primary, size: 24),
+          iconTheme: const IconThemeData(color: AppColors.primary, size: 24),
           actionsIconTheme:
               const IconThemeData(color: AppColors.primary, size: 24),
           systemOverlayStyle: systemUiOverlay,
@@ -167,10 +212,10 @@ class AppTheme {
             foregroundColor: AppColors.textOnPrimary,
             disabledBackgroundColor: AppColors.disabled,
             textStyle: _textTheme.labelLarge,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radiusMd),),
+              borderRadius: BorderRadius.circular(radiusMd),
+            ),
             elevation: 0,
           ),
         ),
@@ -181,10 +226,10 @@ class AppTheme {
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.textOnPrimary,
             textStyle: _textTheme.labelLarge,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radiusMd),),
+              borderRadius: BorderRadius.circular(radiusMd),
+            ),
             elevation: 2,
             shadowColor: AppColors.primary.withValues(alpha: 0.3),
           ),
@@ -196,10 +241,10 @@ class AppTheme {
             foregroundColor: AppColors.primary,
             side: const BorderSide(color: AppColors.primary, width: 1.5),
             textStyle: _textTheme.labelLarge,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radiusMd),),
+              borderRadius: BorderRadius.circular(radiusMd),
+            ),
           ),
         ),
 
@@ -208,8 +253,7 @@ class AppTheme {
           style: TextButton.styleFrom(
             foregroundColor: AppColors.primary,
             textStyle: _textTheme.labelLarge,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           ),
         ),
 
@@ -240,7 +284,9 @@ class AppTheme {
             borderSide: const BorderSide(color: AppColors.error, width: 1.5),
           ),
           hintStyle: const TextStyle(
-              color: AppColors.textDisabled, fontSize: 14,),
+            color: AppColors.textDisabled,
+            fontSize: 14,
+          ),
           labelStyle: const TextStyle(color: AppColors.textSecondary),
           floatingLabelStyle:
               const TextStyle(color: AppColors.primary, fontSize: 12),
@@ -272,19 +318,23 @@ class AppTheme {
               return const IconThemeData(color: AppColors.primary, size: 24);
             }
             return const IconThemeData(
-                color: AppColors.textDisabled, size: 24,);
+              color: AppColors.textDisabled,
+              size: 24,
+            );
           }),
           labelTextStyle: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
               return const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,);
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              );
             }
             return const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w400,
-                color: AppColors.textDisabled,);
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textDisabled,
+            );
           }),
           elevation: 8,
           shadowColor: AppColors.cardShadow,
@@ -296,16 +346,19 @@ class AppTheme {
           backgroundColor: AppColors.surfaceVariant,
           selectedColor: AppColors.primary.withValues(alpha: 0.12),
           labelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textPrimary,),
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textPrimary,
+          ),
           secondaryLabelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,),
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
+          ),
           side: const BorderSide(color: AppColors.border),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radiusSm),),
+            borderRadius: BorderRadius.circular(radiusSm),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         ),
 
@@ -321,7 +374,8 @@ class AppTheme {
           backgroundColor: AppColors.surface,
           elevation: 24,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radiusXl),),
+            borderRadius: BorderRadius.circular(radiusXl),
+          ),
           titleTextStyle: _textTheme.titleLarge,
           contentTextStyle: _textTheme.bodyMedium,
         ),
@@ -332,7 +386,8 @@ class AppTheme {
           contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(radiusMd),),
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
           elevation: 4,
         ),
 
@@ -361,14 +416,77 @@ class AppTheme {
 
         // Switch
         switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.resolveWith((states) =>
-              states.contains(WidgetState.selected)
-                  ? AppColors.primary
-                  : AppColors.textDisabled,),
-          trackColor: WidgetStateProperty.resolveWith((states) =>
-              states.contains(WidgetState.selected)
-                  ? AppColors.primary.withValues(alpha: 0.35)
-                  : AppColors.border,),
+          thumbColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.primary
+                : AppColors.textDisabled,
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.primary.withValues(alpha: 0.35)
+                : AppColors.border,
+          ),
         ),
       );
+
+  /// Material-level dark palette. Screens using explicit brand colours keep
+  /// their accents, while scaffold, cards, menus, inputs and navigation adapt.
+  static ThemeData get dark {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.primaryLight,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF151B1C),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      extensions: const [ShopWisePalette.dark],
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFF101516),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF151B1C),
+        foregroundColor: Color(0xFFF1F5F5),
+        surfaceTintColor: Colors.transparent,
+      ),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF1B2425),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+          side: const BorderSide(color: Color(0xFF344143)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF1B2425),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: Color(0xFF465456)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: Color(0xFF465456)),
+        ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: Color(0xFF151B1C),
+        selectedItemColor: Color(0xFF79C9CE),
+        unselectedItemColor: Color(0xFF9AA8AA),
+        type: BottomNavigationBarType.fixed,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF151B1C),
+        indicatorColor: AppColors.primary.withValues(alpha: 0.28),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Color(0xFF1B2425),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: Color(0xFF263334),
+        contentTextStyle: TextStyle(color: Color(0xFFF1F5F5)),
+        behavior: SnackBarBehavior.floating,
+      ),
+      dividerTheme: const DividerThemeData(color: Color(0xFF344143)),
+    );
+  }
 }

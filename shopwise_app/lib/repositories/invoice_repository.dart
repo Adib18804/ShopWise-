@@ -27,8 +27,11 @@ class InvoiceRepository {
     return _invoicesCol(uid)
         .orderBy('created_at', descending: true)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => SaleModel.fromFirestore(d, shopIntId)).toList(),);
+        .map(
+          (snap) => snap.docs
+              .map((d) => SaleModel.fromFirestore(d, shopIntId))
+              .toList(),
+        );
   }
 
   /// Paged one-time fetch (for initial load or pull-to-refresh).
@@ -47,7 +50,8 @@ class InvoiceRepository {
       rethrow;
     } catch (error) {
       if (error is FirebaseException) {
-        throw ApiException(message: error.message ?? 'বিক্রয় ইতিহাস লোড করা যায়নি');
+        throw ApiException(
+            message: error.message ?? 'বিক্রয় ইতিহাস লোড করা যায়নি');
       }
       throw ApiException(message: 'বিক্রয় ইতিহাস লোড করা যায়নি');
     }

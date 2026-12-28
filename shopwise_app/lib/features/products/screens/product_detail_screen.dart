@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/product_model.dart';
 import '../../../providers/product_provider.dart';
 import '../../stock/screens/batch_list_screen.dart';
@@ -10,7 +10,6 @@ import 'product_form_screen.dart';
 
 /// Product detail screen
 class ProductDetailScreen extends ConsumerWidget {
-
   const ProductDetailScreen({required this.product, super.key});
   final ProductModel product;
 
@@ -39,7 +38,8 @@ class ProductDetailScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style:
+                TextButton.styleFrom(foregroundColor: context.shopColors.error),
             child: const Text('হ্যাঁ'),
           ),
         ],
@@ -65,7 +65,7 @@ class ProductDetailScreen extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(error ?? 'পণ্য ডিলিট করতে ব্যর্থ'),
-            backgroundColor: AppColors.error,
+            backgroundColor: context.shopColors.error,
           ),
         );
       }
@@ -74,17 +74,19 @@ class ProductDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final displayedProduct = ref.watch(productProvider.select((state) {
-      for (final item in state.products) {
-        if (item.id == product.id) return item;
-      }
-      return product;
-    }),);
+    final displayedProduct = ref.watch(
+      productProvider.select((state) {
+        for (final item in state.products) {
+          if (item.id == product.id) return item;
+        }
+        return product;
+      }),
+    );
     return Scaffold(
       appBar: AppBar(
         title: const Text('পণ্যের বিবরণ'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
@@ -127,14 +129,14 @@ class ProductDetailScreen extends ConsumerWidget {
                 Icon(
                   Icons.category,
                   size: 16,
-                  color: Colors.grey[600],
+                  color: context.shopColors.textSecondary,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   displayedProduct.category?.name ?? 'অজানা',
                   style: TextStyle(
                     fontSize: 16,
-                    color: Colors.grey[600],
+                    color: context.shopColors.textSecondary,
                   ),
                 ),
               ],
@@ -146,14 +148,14 @@ class ProductDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: displayedProduct.isOutOfStock
-                    ? AppColors.error.withValues(alpha: 0.1)
+                    ? context.shopColors.error.withValues(alpha: 0.1)
                     : displayedProduct.isLowStock
                         ? Colors.orange.withValues(alpha: 0.1)
                         : Colors.green.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: displayedProduct.isOutOfStock
-                      ? AppColors.error
+                      ? context.shopColors.error
                       : displayedProduct.isLowStock
                           ? Colors.orange
                           : Colors.green,
@@ -169,7 +171,7 @@ class ProductDetailScreen extends ConsumerWidget {
                             ? Icons.warning
                             : Icons.check_circle,
                     color: displayedProduct.isOutOfStock
-                        ? AppColors.error
+                        ? context.shopColors.error
                         : displayedProduct.isLowStock
                             ? Colors.orange
                             : Colors.green,
@@ -190,7 +192,7 @@ class ProductDetailScreen extends ConsumerWidget {
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: displayedProduct.isOutOfStock
-                                ? AppColors.error
+                                ? context.shopColors.error
                                 : displayedProduct.isLowStock
                                     ? Colors.orange
                                     : Colors.green,
@@ -218,13 +220,14 @@ class ProductDetailScreen extends ConsumerWidget {
                 icon: const Icon(Icons.inventory),
                 label: const Text('স্টক ও ব্যাচ দেখুন'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: context.shopColors.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: () async {
                   await Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => BatchListScreen(product: displayedProduct),
+                      builder: (_) =>
+                          BatchListScreen(product: displayedProduct),
                     ),
                   );
                   if (context.mounted) {
@@ -236,48 +239,58 @@ class ProductDetailScreen extends ConsumerWidget {
             const SizedBox(height: 24),
 
             // Details
-            _buildDetailRow('বারকোড', displayedProduct.barcode ?? 'নেই'),
-            _buildDetailRow('একক', _getUnitLabel(displayedProduct.unit)),
             _buildDetailRow(
-                'সর্বনিম্ন স্টক', '${displayedProduct.formattedMinimumStock} ${_getUnitLabel(displayedProduct.unit)}',),
-            _buildDetailRow('বিক্রয় মূল্য', '৳${displayedProduct.sellingPrice.toStringAsFixed(2)}'),
-            _buildDetailRow('ক্রয় মূল্য', '৳${displayedProduct.defaultPurchasePrice.toStringAsFixed(2)}'),
-            _buildDetailRow('লক্ষ্য স্টক দিন', '${displayedProduct.targetStockDays}'),
+                context, 'বারকোড', displayedProduct.barcode ?? 'নেই'),
+            _buildDetailRow(
+                context, 'একক', _getUnitLabel(displayedProduct.unit)),
+            _buildDetailRow(
+              context,
+              'সর্বনিম্ন স্টক',
+              '${displayedProduct.formattedMinimumStock} ${_getUnitLabel(displayedProduct.unit)}',
+            ),
+            _buildDetailRow(context, 'বিক্রয় মূল্য',
+                '৳${displayedProduct.sellingPrice.toStringAsFixed(2)}'),
+            _buildDetailRow(context, 'ক্রয় মূল্য',
+                '৳${displayedProduct.defaultPurchasePrice.toStringAsFixed(2)}'),
+            _buildDetailRow(context, 'লক্ষ্য স্টক দিন',
+                '${displayedProduct.targetStockDays}'),
             if (displayedProduct.batchCount != null)
-              _buildDetailRow('মোট ব্যাচ', '${displayedProduct.batchCount}'),
+              _buildDetailRow(
+                  context, 'মোট ব্যাচ', '${displayedProduct.batchCount}'),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDetailRow(String label, String value) => Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[600],
+  Widget _buildDetailRow(BuildContext context, String label, String value) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 120,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: context.shopColors.textSecondary,
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {

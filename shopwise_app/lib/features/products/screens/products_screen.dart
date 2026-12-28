@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/product_model.dart';
 import '../../../providers/category_provider.dart';
@@ -85,17 +85,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
         if (summary == null) return const <ProductModel>[];
         final expiringIds =
             summary.expiryAlerts.map((e) => e.productId).toSet();
-        return all
-            .where((p) => expiringIds.contains(p.docId ?? ''))
-            .toList();
+        return all.where((p) => expiringIds.contains(p.docId ?? '')).toList();
       case _StockFilter.slowMoving:
         final summary = ref.read(insightsProvider).summary;
         if (summary == null) return [];
-        final deadIds =
-            summary.deadStockAlerts.map((e) => e.productId).toSet();
-        return all
-            .where((p) => deadIds.contains(p.docId ?? ''))
-            .toList();
+        final deadIds = summary.deadStockAlerts.map((e) => e.productId).toSet();
+        return all.where((p) => deadIds.contains(p.docId ?? '')).toList();
     }
   }
 
@@ -122,15 +117,17 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
                 ),
                 onTap: () => Navigator.of(context).pop(),
               ),
-              ...categories.map((cat) => ListTile(
-                    title: Text(cat.name),
-                    leading: Radio<int?>(
-                      value: cat.id,
-                      groupValue: currentCategoryId,
-                      onChanged: (v) => Navigator.of(context).pop(v),
-                    ),
-                    onTap: () => Navigator.of(context).pop(cat.id),
-                  ),),
+              ...categories.map(
+                (cat) => ListTile(
+                  title: Text(cat.name),
+                  leading: Radio<int?>(
+                    value: cat.id,
+                    groupValue: currentCategoryId,
+                    onChanged: (v) => Navigator.of(context).pop(v),
+                  ),
+                  onTap: () => Navigator.of(context).pop(cat.id),
+                ),
+              ),
             ],
           ),
         ),
@@ -163,33 +160,34 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
     // Watch insights so filter chips react when the analysis updates.
     ref.watch(insightsProvider);
 
-    final filteredProducts =
-        _applyFilter(productState.products, _activeFilter);
+    final filteredProducts = _applyFilter(productState.products, _activeFilter);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         title: _showSearch
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'পণ্য খুঁজুন...',
                   border: InputBorder.none,
-                  hintStyle: TextStyle(color: AppColors.textSecondary),
+                  hintStyle: TextStyle(color: context.shopColors.textSecondary),
                 ),
-                style: const TextStyle(
-                    color: AppColors.textPrimary, fontSize: 16,),
+                style: TextStyle(
+                  color: context.shopColors.textPrimary,
+                  fontSize: 16,
+                ),
                 onChanged: _handleSearch,
               )
             : const Text('আমার স্টক'),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: context.shopColors.surface,
+        foregroundColor: context.shopColors.textPrimary,
         elevation: 0,
         actions: [
           IconButton(
             icon: Icon(_showSearch ? Icons.close : Icons.search_rounded),
-            color: AppColors.primary,
+            color: context.shopColors.primary,
             onPressed: () {
               setState(() {
                 _showSearch = !_showSearch;
@@ -202,7 +200,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
           ),
           IconButton(
             icon: const Icon(Icons.tune_rounded),
-            color: AppColors.primary,
+            color: context.shopColors.primary,
             tooltip: 'ক্যাটাগরি',
             onPressed: _showCategoryFilter,
           ),
@@ -219,17 +217,17 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
           // ── Category active chip ─────────────────────────────────────────
           if (productState.selectedCategoryId != null)
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              color: AppColors.surfaceVariant,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              color: context.shopColors.surfaceVariant,
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'ক্যাটাগরি: ',
                     style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: context.shopColors.textSecondary,
+                    ),
                   ),
                   InputChip(
                     label: Text(
@@ -239,8 +237,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
                             orElse: () => categoryState.categories.first,
                           )
                           .name,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.primary,),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.shopColors.primary,
+                      ),
                     ),
                     onPressed: () =>
                         ref.read(productProvider.notifier).clearFilters(),
@@ -248,9 +248,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
                     onDeleted: () =>
                         ref.read(productProvider.notifier).clearFilters(),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                    backgroundColor:
+                        context.shopColors.primary.withValues(alpha: 0.08),
                     side: BorderSide(
-                        color: AppColors.primary.withValues(alpha: 0.3),),
+                      color: context.shopColors.primary.withValues(alpha: 0.3),
+                    ),
                   ),
                 ],
               ),
@@ -264,7 +266,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
                     ? _EmptyState(filter: _activeFilter)
                     : RefreshIndicator(
                         onRefresh: _handleRefresh,
-                        color: AppColors.primary,
+                        color: context.shopColors.primary,
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
                           itemCount: filteredProducts.length,
@@ -292,11 +294,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
         onPressed: () async {
           final result = await Navigator.of(context).push<bool>(
             MaterialPageRoute<bool>(
-                builder: (_) => const ProductFormScreen(),),
+              builder: (_) => const ProductFormScreen(),
+            ),
           );
           if (result ?? false) _handleRefresh();
         },
-        backgroundColor: AppColors.primary,
+        backgroundColor: context.shopColors.primary,
         child: const Icon(Icons.add_rounded, color: Colors.white),
       ),
     );
@@ -308,7 +311,6 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
 // =============================================================================
 
 class _FilterChipsBar extends StatelessWidget {
-
   const _FilterChipsBar({required this.active, required this.onSelected});
   final _StockFilter active;
   final ValueChanged<_StockFilter> onSelected;
@@ -318,7 +320,7 @@ class _FilterChipsBar extends StatelessWidget {
     // Simplified bilingual — just Bengali for now (matches target audience).
     const isBn = true;
     return Container(
-      color: AppColors.surface,
+      color: context.shopColors.surface,
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Row(
         children: _StockFilter.values.map((f) {
@@ -330,16 +332,18 @@ class _FilterChipsBar extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 7,),
+                  horizontal: 14,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: isActive
-                      ? AppColors.primary
-                      : AppColors.surfaceVariant,
+                      ? context.shopColors.primary
+                      : context.shopColors.surfaceVariant,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isActive
-                        ? AppColors.primary
-                        : AppColors.border,
+                        ? context.shopColors.primary
+                        : context.shopColors.border,
                   ),
                 ),
                 child: Text(
@@ -348,8 +352,8 @@ class _FilterChipsBar extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isActive
-                        ? Colors.white
-                        : AppColors.textSecondary,
+                        ? context.shopColors.textOnPrimary
+                        : context.shopColors.textSecondary,
                   ),
                 ),
               ),
@@ -364,7 +368,8 @@ class _FilterChipsBar extends StatelessWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(EnumProperty<_StockFilter>('active', active));
-    properties.add(ObjectFlagProperty<ValueChanged<_StockFilter>>.has('onSelected', onSelected));
+    properties.add(ObjectFlagProperty<ValueChanged<_StockFilter>>.has(
+        'onSelected', onSelected));
   }
 }
 
@@ -373,7 +378,6 @@ class _FilterChipsBar extends StatelessWidget {
 // =============================================================================
 
 class _ProductCard extends StatelessWidget {
-
   const _ProductCard({
     required this.product,
     required this.unitLabel,
@@ -386,10 +390,10 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = product.isOutOfStock
-        ? AppColors.error
+        ? context.shopColors.error
         : product.isLowStock
-            ? AppColors.warning
-            : AppColors.success;
+            ? context.shopColors.warning
+            : context.shopColors.success;
 
     final statusLabel = product.isOutOfStock
         ? 'স্টক শেষ'
@@ -398,7 +402,7 @@ class _ProductCard extends StatelessWidget {
             : 'স্বাভাবিক';
 
     return Material(
-      color: AppColors.surface,
+      color: context.shopColors.surface,
       borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       child: InkWell(
         onTap: onTap,
@@ -406,7 +410,7 @@ class _ProductCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: context.shopColors.border),
             borderRadius: BorderRadius.circular(AppTheme.radiusLg),
           ),
           child: Row(
@@ -419,8 +423,11 @@ class _ProductCard extends StatelessWidget {
                   color: statusColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.inventory_2_rounded,
-                    color: statusColor, size: 22,),
+                child: Icon(
+                  Icons.inventory_2_rounded,
+                  color: statusColor,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               // Name + category
@@ -430,40 +437,54 @@ class _ProductCard extends StatelessWidget {
                   children: [
                     Text(
                       product.name,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: context.shopColors.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       product.category?.name ?? 'অজানা',
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.textSecondary,),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.shopColors.textSecondary,
+                      ),
                     ),
                     // Restock badge (low stock)
                     if (product.isLowStock) ...[
                       const SizedBox(height: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2,),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: AppColors.warning.withValues(alpha: 0.1),
+                          color:
+                              context.shopColors.warning.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                              color: AppColors.warning.withValues(alpha: 0.4),),
+                            color: context.shopColors.warning
+                                .withValues(alpha: 0.4),
+                          ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.refresh_rounded,
-                                size: 11, color: AppColors.warning,),
+                            Icon(
+                              Icons.refresh_rounded,
+                              size: 11,
+                              color: context.shopColors.warning,
+                            ),
                             SizedBox(width: 3),
-                            Text('রিস্টক করুন',
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    color: AppColors.warning,
-                                    fontWeight: FontWeight.w700,),),
+                            Text(
+                              'রিস্টক করুন',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: context.shopColors.warning,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -479,14 +500,17 @@ class _ProductCard extends StatelessWidget {
                   Text(
                     '${product.formattedTotalStock} $unitLabel',
                     style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3,),
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
@@ -494,16 +518,20 @@ class _ProductCard extends StatelessWidget {
                     child: Text(
                       statusLabel,
                       style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: statusColor,),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: statusColor,
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right,
-                  size: 18, color: AppColors.textDisabled,),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: context.shopColors.textDisabled,
+              ),
             ],
           ),
         ),
@@ -559,18 +587,25 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 72, color: AppColors.textDisabled),
+            Icon(icon, size: 72, color: context.shopColors.textDisabled),
             const SizedBox(height: 16),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,),),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: context.shopColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: 6),
-            Text(sub,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 13, color: AppColors.textDisabled,),),
+            Text(
+              sub,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: context.shopColors.textDisabled,
+              ),
+            ),
           ],
         ),
       ),

@@ -5,10 +5,17 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// parsing goes through the safe [_toDouble] helper so that `num`, `String`,
 /// `int` and `null` values never throw.
 class ProductModel {
-
   const ProductModel({
     required this.id,
-    required this.shopId, required this.name, required this.unit, required this.sellingPrice, required this.defaultPurchasePrice, required this.minimumStock, required this.createdAt, required this.updatedAt, this.docId,
+    required this.shopId,
+    required this.name,
+    required this.unit,
+    required this.sellingPrice,
+    required this.defaultPurchasePrice,
+    required this.minimumStock,
+    required this.createdAt,
+    required this.updatedAt,
+    this.docId,
     this.categoryId,
     this.sku,
     this.barcode,
@@ -17,6 +24,7 @@ class ProductModel {
     this.targetStockDays = 7,
     this.isActive = true,
     this.totalStock = 0,
+    this.issuedStock = 0,
     this.batchCount,
     this.category,
   });
@@ -39,8 +47,11 @@ class ProductModel {
       defaultPurchasePrice: _toDouble(json['default_purchase_price']),
       minimumStock: _toDouble(json['minimum_stock'] ?? json['reorder_level']),
       targetStockDays: intValue(json['target_stock_days'], 7),
-      isActive: json['is_active'] == null || json['is_active'] == true || json['is_active'] == 1,
+      isActive: json['is_active'] == null ||
+          json['is_active'] == true ||
+          json['is_active'] == 1,
       totalStock: _toDouble(json['total_stock'] ?? json['current_stock']),
+      issuedStock: _toDouble(json['issued_stock']),
       batchCount: (json['batch_count'] as num?)?.toInt(),
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
@@ -85,6 +96,7 @@ class ProductModel {
       targetStockDays: (data['target_stock_days'] as num?)?.toInt() ?? 7,
       isActive: data['is_active'] == null || data['is_active'] == true,
       totalStock: _toDouble(data['total_stock']),
+      issuedStock: _toDouble(data['issued_stock']),
       batchCount: (data['batch_count'] as num?)?.toInt(),
       createdAt: _toDateTime(data['created_at']),
       updatedAt: _toDateTime(data['updated_at']),
@@ -94,6 +106,7 @@ class ProductModel {
     );
   }
   final int id;
+
   /// The Firestore document id of this product. Populated by
   /// [ProductModel.fromFirestore]; `null` for legacy API-parsed products.
   final String? docId;
@@ -111,6 +124,11 @@ class ProductModel {
   final int targetStockDays;
   final bool isActive;
   final double totalStock;
+
+  /// Quantity currently on loan in library shops.
+  final double issuedStock;
+  double get availableStock =>
+      (totalStock - issuedStock).clamp(0.0, double.infinity).toDouble();
   final int? batchCount;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -155,6 +173,7 @@ class ProductModel {
         'target_stock_days': targetStockDays,
         'is_active': isActive,
         'total_stock': totalStock,
+        'issued_stock': issuedStock,
         'batch_count': batchCount,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
@@ -178,6 +197,7 @@ class ProductModel {
     int? targetStockDays,
     bool? isActive,
     double? totalStock,
+    double? issuedStock,
     int? batchCount,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -200,23 +220,24 @@ class ProductModel {
         targetStockDays: targetStockDays ?? this.targetStockDays,
         isActive: isActive ?? this.isActive,
         totalStock: totalStock ?? this.totalStock,
+        issuedStock: issuedStock ?? this.issuedStock,
         batchCount: batchCount ?? this.batchCount,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         category: category ?? this.category,
       );
 
-  String get formattedTotalStock => _formatQuantity(totalStock);
+  String get formattedTotalStock => _formatQuantity(availableStock);
   String get formattedMinimumStock => _formatQuantity(minimumStock);
-  bool get isLowStock => totalStock <= minimumStock;
-  bool get isOutOfStock => totalStock <= 0;
+  bool get isLowStock => availableStock <= minimumStock;
+  bool get isOutOfStock => availableStock <= 0;
 
-  static String _formatQuantity(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(2);
+  static String _formatQuantity(double value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toStringAsFixed(2);
 }
 
 class CategoryInfo {
-
   const CategoryInfo({required this.id, required this.name});
 
   factory CategoryInfo.fromJson(Map<String, dynamic> json) => CategoryInfo(

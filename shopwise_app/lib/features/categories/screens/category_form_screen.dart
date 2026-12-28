@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../features/auth/widgets/auth_button.dart';
 import '../../../features/auth/widgets/auth_text_field.dart';
 import '../../../models/category_model.dart';
@@ -10,7 +10,6 @@ import '../../../providers/category_provider.dart';
 
 /// Category form screen (add/edit)
 class CategoryFormScreen extends ConsumerStatefulWidget {
-
   const CategoryFormScreen({super.key, this.category});
   final CategoryModel? category;
 
@@ -81,7 +80,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error ?? 'অপারেশন ব্যর্থ'),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
@@ -89,60 +88,60 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(
-        title: Text(isEditing ? 'ক্যাটাগরি সম্পাদনা' : 'নতুন ক্যাটাগরি'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Name field
-              AuthTextField(
-                controller: _nameController,
-                label: 'ক্যাটাগরির নাম *',
-                hint: 'যেমন: খাবার, পানীয়',
-                prefixIcon: const Icon(Icons.category),
-                enabled: !_isSubmitting,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'ক্যাটাগরির নাম প্রয়োজন';
-                  }
-                  if (value.trim().length < 2) {
-                    return 'ক্যাটাগরির নাম কমপক্ষে ২ অক্ষর হতে হবে';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
+        appBar: AppBar(
+          title: Text(isEditing ? 'ক্যাটাগরি সম্পাদনা' : 'নতুন ক্যাটাগরি'),
+          backgroundColor: context.shopColors.primary,
+          foregroundColor: context.shopColors.textOnPrimary,
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Name field
+                AuthTextField(
+                  controller: _nameController,
+                  label: 'ক্যাটাগরির নাম *',
+                  hint: 'যেমন: খাবার, পানীয়',
+                  prefixIcon: const Icon(Icons.category),
+                  enabled: !_isSubmitting,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'ক্যাটাগরির নাম প্রয়োজন';
+                    }
+                    if (value.trim().length < 2) {
+                      return 'ক্যাটাগরির নাম কমপক্ষে ২ অক্ষর হতে হবে';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
 
-              // Description field
-              AuthTextField(
-                controller: _descriptionController,
-                label: 'বিবরণ (ঐচ্ছিক)',
-                hint: 'ক্যাটাগরি সম্পর্কে বিস্তারিত',
-                keyboardType: TextInputType.multiline,
-                prefixIcon: const Icon(Icons.description),
-                enabled: !_isSubmitting,
-                maxLines: 3,
-              ),
-              const SizedBox(height: 32),
+                // Description field
+                AuthTextField(
+                  controller: _descriptionController,
+                  label: 'বিবরণ (ঐচ্ছিক)',
+                  hint: 'ক্যাটাগরি সম্পর্কে বিস্তারিত',
+                  keyboardType: TextInputType.multiline,
+                  prefixIcon: const Icon(Icons.description),
+                  enabled: !_isSubmitting,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 32),
 
-              // Submit button
-              AuthButton(
-                text: isEditing ? 'সংরক্ষণ করুন' : 'তৈরি করুন',
-                onPressed: _handleSubmit,
-                isLoading: _isSubmitting,
-              ),
-            ],
+                // Submit button
+                AuthButton(
+                  text: isEditing ? 'সংরক্ষণ করুন' : 'তৈরি করুন',
+                  onPressed: _handleSubmit,
+                  isLoading: _isSubmitting,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {

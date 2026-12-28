@@ -5,7 +5,6 @@ enum AppLanguage { bn, en }
 
 /// State holder for the active language.
 class LanguageState {
-
   const LanguageState(this.language);
   final AppLanguage language;
 }
@@ -28,8 +27,8 @@ class LanguageNotifier extends StateNotifier<LanguageState> {
   }
 }
 
-final languageProvider =
-    StateNotifierProvider<LanguageNotifier, LanguageState>((ref) => LanguageNotifier());
+final languageProvider = StateNotifierProvider<LanguageNotifier, LanguageState>(
+    (ref) => LanguageNotifier());
 
 /// Bilingual string catalogue + small formatting helpers (date, amounts,
 /// Bengali digits). Kept as a simple map-driven class rather than ARB files so
@@ -73,12 +72,14 @@ class AppLocalizations {
 
   // --- Profit / Loss strings ----------------------------------------------
   String get todayProfit => isBn ? 'আজকের আনুমানিক লাভ' : "Today's Est. Profit";
-  String get potentialLoss => isBn ? 'মেয়াদোত্তীর্ণ ক্ষতি' : 'Expired Stock Loss';
+  String get potentialLoss =>
+      isBn ? 'মেয়াদোত্তীর্ণ ক্ষতি' : 'Expired Stock Loss';
 
   // --- FEFO / Restock strings ---------------------------------------------
   String get restockSuggested => isBn ? 'রিস্টক করুন' : 'Restock';
-  String get fefoHint =>
-      isBn ? 'পরামর্শ: এই ব্যাচ আগে বিক্রি করুন (FEFO)' : 'Tip: Sell this batch first (FEFO)';
+  String get fefoHint => isBn
+      ? 'পরামর্শ: এই ব্যাচ আগে বিক্রি করুন (FEFO)'
+      : 'Tip: Sell this batch first (FEFO)';
 
   String get logout => isBn ? 'লগআউট' : 'Logout';
   String get confirmLogoutTitle => isBn ? 'লগআউট' : 'Logout';
@@ -93,9 +94,12 @@ class AppLocalizations {
 
   // --- Alert-specific strings ----------------------------------------------
   String get outOfStock => isBn ? 'স্টক শেষ' : 'Out of stock';
+  String get lowStock =>
+      isBn ? 'ন্যূনতম স্টকের নিচে' : 'At or below minimum stock';
   String get currentStock => isBn ? 'বর্তমান স্টক' : 'Current stock';
   String get suggestedRestock => isBn ? 'রিস্টক পরামর্শ' : 'Suggested restock';
-  String get noSalesIn30 => isBn ? '৩০ দিনে কোনো বিক্রি নেই' : 'No sales in 30 days';
+  String get noSalesIn30 =>
+      isBn ? '৩০ দিনে কোনো বিক্রি নেই' : 'No sales in 30 days';
   String get neverSold => isBn ? 'এখনো বিক্রি হয়নি' : 'Never sold';
   String get lastSale => isBn ? 'শেষ বিক্রি' : 'Last sale';
   String get quantity => isBn ? 'পরিমাণ' : 'Quantity';
@@ -169,29 +173,70 @@ class AppLocalizations {
 
   static const Map<AppLanguage, List<String>> _weekdays = {
     AppLanguage.en: [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ],
     AppLanguage.bn: [
-      'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার', 'রবিবার',
+      'সোমবার',
+      'মঙ্গলবার',
+      'বুধবার',
+      'বৃহস্পতিবার',
+      'শুক্রবার',
+      'শনিবার',
+      'রবিবার',
     ],
   };
 
   static const Map<AppLanguage, List<String>> _months = {
     AppLanguage.en: [
-      'January', 'February', 'March', 'April', 'May', 'June', 'July',
-      'August', 'September', 'October', 'November', 'December',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ],
     AppLanguage.bn: [
-      'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই',
-      'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+      'জানুয়ারি',
+      'ফেব্রুয়ারি',
+      'মার্চ',
+      'এপ্রিল',
+      'মে',
+      'জুন',
+      'জুলাই',
+      'আগস্ট',
+      'সেপ্টেম্বর',
+      'অক্টোবর',
+      'নভেম্বর',
+      'ডিসেম্বর',
     ],
   };
 
   static const Map<String, String> _bnDigits = {
-    '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪',
-    '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯',
+    '0': '০',
+    '1': '১',
+    '2': '২',
+    '3': '৩',
+    '4': '৪',
+    '5': '৫',
+    '6': '৬',
+    '7': '৭',
+    '8': '৮',
+    '9': '৯',
   };
 }
 
 /// Reactive localisations: rebuilds whenever the language changes.
-final appLocalizationsProvider = Provider<AppLocalizations>((ref) => AppLocalizations(ref.watch(languageProvider).language));
+final appLocalizationsProvider = Provider<AppLocalizations>(
+    (ref) => AppLocalizations(ref.watch(languageProvider).language));

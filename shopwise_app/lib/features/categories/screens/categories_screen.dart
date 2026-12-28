@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../providers/category_provider.dart';
 import 'category_form_screen.dart';
 
@@ -18,7 +18,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   void initState() {
     super.initState();
     // Load categories on init
-    Future.microtask(() => ref.read(categoryProvider.notifier).loadCategories());
+    Future.microtask(
+        () => ref.read(categoryProvider.notifier).loadCategories());
   }
 
   Future<void> _handleRefresh() async {
@@ -38,7 +39,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style:
+                TextButton.styleFrom(foregroundColor: context.shopColors.error),
             child: const Text('হ্যাঁ'),
           ),
         ],
@@ -46,7 +48,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     );
 
     if ((confirmed ?? false) && mounted) {
-      final success = await ref.read(categoryProvider.notifier).deleteCategory(id);
+      final success =
+          await ref.read(categoryProvider.notifier).deleteCategory(id);
 
       if (!mounted) return;
 
@@ -62,7 +65,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(error ?? 'ক্যাটাগরি ডিলিট করতে ব্যর্থ'),
-            backgroundColor: AppColors.error,
+            backgroundColor: context.shopColors.error,
           ),
         );
       }
@@ -76,8 +79,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('ক্যাটাগরি'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
       ),
       body: categoryState.isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -89,22 +92,22 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                       Icon(
                         Icons.category_outlined,
                         size: 80,
-                        color: Colors.grey[400],
+                        color: context.shopColors.textDisabled,
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'কোন ক্যাটাগরি নেই',
                         style: TextStyle(
                           fontSize: 18,
-                          color: Colors.black54,
+                          color: context.shopColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'নতুন ক্যাটাগরি যোগ করুন',
                         style: TextStyle(
                           fontSize: 14,
-                          color: Colors.black38,
+                          color: context.shopColors.textDisabled,
                         ),
                       ),
                     ],
@@ -121,10 +124,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         margin: const EdgeInsets.only(bottom: 12),
                         child: ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                            child: const Icon(
+                            backgroundColor: context.shopColors.primary
+                                .withValues(alpha: 0.1),
+                            child: Icon(
                               Icons.category,
-                              color: AppColors.primary,
+                              color: context.shopColors.primary,
                             ),
                           ),
                           title: Text(
@@ -150,7 +154,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                                   '${category.productCount} টি পণ্য',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey[600],
+                                    color: context.shopColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -162,7 +166,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                               IconButton(
                                 icon: const Icon(Icons.edit, size: 20),
                                 onPressed: () async {
-                                  final result = await Navigator.of(context).push<bool>(
+                                  final result =
+                                      await Navigator.of(context).push<bool>(
                                     MaterialPageRoute<bool>(
                                       builder: (_) => CategoryFormScreen(
                                         category: category,
@@ -177,7 +182,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.delete, size: 20),
-                                color: AppColors.error,
+                                color: context.shopColors.error,
                                 onPressed: () =>
                                     _handleDelete(category.id, category.name),
                               ),
@@ -200,7 +205,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             _handleRefresh();
           }
         },
-        backgroundColor: AppColors.primary,
+        backgroundColor: context.shopColors.primary,
         child: const Icon(Icons.add),
       ),
     );

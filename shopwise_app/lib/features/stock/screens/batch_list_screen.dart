@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/batch_model.dart';
 import '../../../models/product_model.dart';
 import '../../../providers/batch_provider.dart';
@@ -28,17 +28,20 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(batchProvider(widget.product.id).notifier).load());
+    Future.microtask(
+        () => ref.read(batchProvider(widget.product.id).notifier).load());
   }
 
   Future<void> _openAddBatch() async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
-      builder: (_) => BatchFormScreen(
-        productId: widget.product.id,
-        productName: widget.product.name,
-        unit: widget.product.unit,
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => BatchFormScreen(
+          productId: widget.product.id,
+          productName: widget.product.name,
+          unit: widget.product.unit,
+        ),
       ),
-    ),);
+    );
     if ((saved ?? false) && mounted) {
       await ref.read(batchProvider(widget.product.id).notifier).load();
     }
@@ -51,22 +54,30 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('স্টক ও ব্যাচ'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         actions: [
           IconButton(
             tooltip: 'স্টক ইতিহাস',
             icon: const Icon(Icons.history),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => StockHistoryScreen(productId: widget.product.id, productName: widget.product.name),
-            ),),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StockHistoryScreen(
+                    productId: widget.product.id,
+                    productName: widget.product.name),
+              ),
+            ),
           ),
           IconButton(
             tooltip: 'FEFO পরামর্শ',
             icon: const Icon(Icons.sort),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => FefoScreen(productId: widget.product.id, productName: widget.product.name),
-            ),),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FefoScreen(
+                    productId: widget.product.id,
+                    productName: widget.product.name),
+              ),
+            ),
           ),
         ],
       ),
@@ -84,8 +95,8 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: Colors.white,
+              backgroundColor: context.shopColors.accent,
+              foregroundColor: context.shopColors.textOnPrimary,
               elevation: 3,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
@@ -103,47 +114,62 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                 children: [
                   Card(
                     child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.inventory_2)),
-                      title: Text(widget.product.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('মোট স্টক: ${_quantity(state.currentStock)} ${widget.product.unit}'),
+                      leading:
+                          const CircleAvatar(child: Icon(Icons.inventory_2)),
+                      title: Text(widget.product.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                          'মোট স্টক: ${_quantity(state.currentStock)} ${widget.product.unit}'),
                     ),
                   ),
                   if (state.error != null)
                     Card(
-                      color: Colors.red.shade50,
+                      color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.errorContainer : Colors.red.shade50,
                       child: ListTile(
-                        leading: const Icon(Icons.error_outline, color: Colors.red),
+                        leading:
+                            const Icon(Icons.error_outline, color: Colors.red),
                         title: Text(state.error!),
-                        trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: notifier.load),
+                        trailing: IconButton(
+                            icon: const Icon(Icons.refresh),
+                            onPressed: notifier.load),
                       ),
                     ),
                   if (!state.isLoading && state.batches.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 48),
-                      child: Center(child: Text('কোনো ব্যাচ নেই। স্টক যোগ করুন।')),
+                      child:
+                          Center(child: Text('কোনো ব্যাচ নেই। স্টক যোগ করুন।')),
                     ),
-                  ...state.batches.map((batch) => _BatchCard(
-                        batch: batch,
-                        unit: widget.product.unit,
-                        onTap: () async {
-                          final changed = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
-                            builder: (_) => BatchDetailScreen(product: widget.product, batch: batch),
-                          ),);
-                          if ((changed ?? false) && mounted) await notifier.load();
-                        },
-                      ),),
+                  ...state.batches.map(
+                    (batch) => _BatchCard(
+                      batch: batch,
+                      unit: widget.product.unit,
+                      onTap: () async {
+                        final changed = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute<bool>(
+                            builder: (_) => BatchDetailScreen(
+                                product: widget.product, batch: batch),
+                          ),
+                        );
+                        if ((changed ?? false) && mounted)
+                          await notifier.load();
+                      },
+                    ),
+                  ),
                 ],
               ),
       ),
     );
   }
 
-  static String _quantity(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(2);
+  static String _quantity(double value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toStringAsFixed(2);
 }
 
 class _BatchCard extends StatelessWidget {
-  const _BatchCard({required this.batch, required this.unit, required this.onTap});
+  const _BatchCard(
+      {required this.batch, required this.unit, required this.onTap});
   final BatchModel batch;
   final String unit;
   final VoidCallback onTap;
@@ -162,20 +188,30 @@ class _BatchCard extends StatelessWidget {
       margin: const EdgeInsets.only(top: 10),
       child: ListTile(
         onTap: onTap,
-        title: Text(batch.batchNumber?.isNotEmpty ?? false ? batch.batchNumber! : 'ব্যাচ #${batch.id}'),
+        title: Text(batch.batchNumber?.isNotEmpty ?? false
+            ? batch.batchNumber!
+            : 'ব্যাচ #${batch.id}'),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('পরিমাণ: ${batch.quantity} $unit  •  ক্রয়: ৳${batch.purchasePrice.toStringAsFixed(2)}'),
-            const SizedBox(height: 5),
-            Text(batch.expiryStatusText),
-          ],),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  'পরিমাণ: ${batch.quantity} $unit  •  ক্রয়: ৳${batch.purchasePrice.toStringAsFixed(2)}'),
+              const SizedBox(height: 5),
+              Text(batch.expiryStatusText),
+            ],
+          ),
         ),
-        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.circle, color: color, size: 13),
-          const SizedBox(height: 4),
-          Text(_statusLabel(status), style: TextStyle(color: color, fontSize: 11)),
-        ],),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.circle, color: color, size: 13),
+            const SizedBox(height: 4),
+            Text(_statusLabel(status),
+                style: TextStyle(color: color, fontSize: 11)),
+          ],
+        ),
       ),
     );
   }

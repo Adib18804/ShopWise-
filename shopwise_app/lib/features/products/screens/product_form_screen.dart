@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/constants/bd_product_catalog.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
+import '../../../core/localized_digit_input_formatter.dart';
 import '../../../features/auth/widgets/auth_button.dart';
 import '../../../features/auth/widgets/auth_text_field.dart';
 import '../../../models/product_model.dart';
@@ -14,7 +16,6 @@ import '../../../providers/shop_provider.dart';
 
 /// Product form screen (add/edit)
 class ProductFormScreen extends ConsumerStatefulWidget {
-
   const ProductFormScreen({super.key, this.product});
   final ProductModel? product;
 
@@ -39,7 +40,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   final _purchasePriceController = TextEditingController();
   final _minimumStockController = TextEditingController();
   final _targetStockDaysController = TextEditingController();
-  
+
   int? _selectedCategoryId;
   String _selectedUnit = 'piece';
   bool _isSubmitting = false;
@@ -59,8 +60,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   void initState() {
     super.initState();
     // Load categories
-    Future.microtask(() => ref.read(categoryProvider.notifier).loadCategories());
-    
+    Future.microtask(
+        () => ref.read(categoryProvider.notifier).loadCategories());
+
     if (isEditing) {
       _nameController.text = widget.product!.name;
       _skuController.text = widget.product!.sku ?? '';
@@ -70,11 +72,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _selectedCategoryId = widget.product!.categoryId;
       _selectedUnit = widget.product!.unit;
       _sellingPriceController.text = widget.product!.sellingPrice.toString();
-      _purchasePriceController.text = widget.product!.defaultPurchasePrice.toString();
+      _purchasePriceController.text =
+          widget.product!.defaultPurchasePrice.toString();
       _minimumStockController.text = widget.product!.minimumStock.toString();
-      _targetStockDaysController.text = widget.product!.targetStockDays.toString();
+      _targetStockDaysController.text =
+          widget.product!.targetStockDays.toString();
     } else {
-      _sellingPriceController.text = '0';
+      _sellingPriceController.text = '';
       _purchasePriceController.text = '0';
       _minimumStockController.text = '0';
       _targetStockDaysController.text = '7';
@@ -103,9 +107,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
     if (_selectedCategoryId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('ক্যাটাগরি নির্বাচন করুন'),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
       return;
@@ -118,7 +122,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               id: widget.product!.id,
               categoryId: _selectedCategoryId,
               name: _nameController.text.trim(),
-              sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
+              sku: _skuController.text.trim().isEmpty
+                  ? null
+                  : _skuController.text.trim(),
               barcode: _barcodeController.text.trim().isEmpty
                   ? null
                   : _barcodeController.text.trim(),
@@ -135,7 +141,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         : await ref.read(productProvider.notifier).createProduct(
               categoryId: _selectedCategoryId!,
               name: _nameController.text.trim(),
-              sku: _skuController.text.trim().isEmpty ? null : _skuController.text.trim(),
+              sku: _skuController.text.trim().isEmpty
+                  ? null
+                  : _skuController.text.trim(),
               barcode: _barcodeController.text.trim().isEmpty
                   ? null
                   : _barcodeController.text.trim(),
@@ -160,10 +168,79 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error ?? 'অপারেশন ব্যর্থ'),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
+  }
+
+  Future<void> _showBdCatalogPicker(BuildContext context, bool isBn) async {
+    String query = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final filtered = bdCommonProductCatalog.where((item) {
+            if (query.trim().isEmpty) return true;
+            final q = query.trim().toLowerCase();
+            return item.nameBn.toLowerCase().contains(q) ||
+                item.nameEn.toLowerCase().contains(q) ||
+                item.categoryTag.toLowerCase().contains(q);
+          }).toList(growable: false);
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.72,
+            maxChildSize: 0.9,
+            builder: (ctx, scrollController) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: TextField(
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: isBn
+                          ? 'পণ্য খুঁজুন (যেমন: চাল, তেল, নাপা)...'
+                          : 'Search BD catalog (e.g. rice, oil, napa)...',
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (v) => setModalState(() => query = v),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollController,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (ctx, index) {
+                      final item = filtered[index];
+                      return ListTile(
+                        title: Text(isBn ? item.nameBn : item.nameEn),
+                        subtitle: Text(
+                          '${item.categoryTag} · ${item.unit} · ৳${item.defaultSellingPrice.toStringAsFixed(0)}',
+                        ),
+                        trailing: const Icon(Icons.add_circle_outline),
+                        onTap: () {
+                          _nameController.text =
+                              isBn ? item.nameBn : item.nameEn;
+                          _sellingPriceController.text =
+                              item.defaultSellingPrice.toStringAsFixed(0);
+                          _purchasePriceController.text =
+                              item.defaultPurchasePrice.toStringAsFixed(0);
+                          Navigator.of(ctx).pop();
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -176,8 +253,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? 'পণ্য সম্পাদনা' : 'নতুন পণ্য'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -186,6 +263,23 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (!isEditing && !isLibrary) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _showBdCatalogPicker(context, isBn),
+                    icon: const Icon(Icons.flash_on_outlined),
+                    label: Text(
+                      isBn
+                          ? 'BD ক্যাটালগ থেকে দ্রুত বাছুন (জিরো-টাইপিং)'
+                          : 'Quick Pick from BD Catalog',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               // Name field
               AuthTextField(
                 controller: _nameController,
@@ -209,21 +303,23 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'ক্যাটাগরি *',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black87,
+                      color: context.shopColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: _isSubmitting ? Colors.grey[100] : Colors.grey[50],
+                      color: _isSubmitting
+                          ? context.shopColors.disabled
+                          : context.shopColors.surfaceVariant,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[300]!),
+                      border: Border.all(color: context.shopColors.border),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<int>(
@@ -231,10 +327,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         isExpanded: true,
                         hint: const Text('ক্যাটাগরি নির্বাচন করুন'),
                         icon: const Icon(Icons.arrow_drop_down),
-                        items: categoryState.categories.map((category) => DropdownMenuItem<int>(
-                            value: category.id,
-                            child: Text(category.name),
-                          ),).toList(),
+                        items: categoryState.categories
+                            .map(
+                              (category) => DropdownMenuItem<int>(
+                                value: category.id,
+                                child: Text(category.name),
+                              ),
+                            )
+                            .toList(),
                         onChanged: _isSubmitting
                             ? null
                             : (value) {
@@ -270,10 +370,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     isBn ? 'বইয়ের তথ্য' : 'Book Details',
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: context.shopColors.primary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -300,31 +401,37 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'একক *',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black87,
+                      color: context.shopColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: _isSubmitting ? Colors.grey[100] : Colors.grey[50],
+                      color: _isSubmitting
+                          ? context.shopColors.disabled
+                          : context.shopColors.surfaceVariant,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey[300]!),
+                      border: Border.all(color: context.shopColors.border),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: _selectedUnit,
                         isExpanded: true,
                         icon: const Icon(Icons.arrow_drop_down),
-                        items: _units.map((unit) => DropdownMenuItem<String>(
-                            value: unit['value'],
-                            child: Text(unit['label']!),
-                          ),).toList(),
+                        items: _units
+                            .map(
+                              (unit) => DropdownMenuItem<String>(
+                                value: unit['value'],
+                                child: Text(unit['label']!),
+                              ),
+                            )
+                            .toList(),
                         onChanged: _isSubmitting
                             ? null
                             : (value) {
@@ -344,10 +451,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 controller: _sellingPriceController,
                 label: 'বিক্রয় মূল্য *',
                 hint: '0.00',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: const [LocalizedDigitInputFormatter()],
                 prefixIcon: const Icon(Icons.sell),
                 enabled: !_isSubmitting,
-                validator: _validateNonNegativeDecimal('বিক্রয় মূল্য'),
+                validator: _validatePositiveDecimal('বিক্রয় মূল্য'),
               ),
               const SizedBox(height: 16),
               if (!isLibrary) ...[
@@ -357,6 +466,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   hint: '0.00',
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: const [LocalizedDigitInputFormatter()],
                   prefixIcon: const Icon(Icons.shopping_bag),
                   enabled: !_isSubmitting,
                   validator: _validateNonNegativeDecimal('ক্রয় মূল্য'),
@@ -367,7 +477,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 controller: _minimumStockController,
                 label: 'সর্বনিম্ন স্টক',
                 hint: 'স্টক কম হলে সতর্কতা',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: const [LocalizedDigitInputFormatter()],
                 prefixIcon: const Icon(Icons.notification_important),
                 enabled: !_isSubmitting,
                 validator: _validateNonNegativeDecimal('সর্বনিম্ন স্টক'),
@@ -382,7 +494,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 enabled: !_isSubmitting,
                 validator: (value) {
                   final number = int.tryParse(value ?? '');
-                  if (number == null || number < 1) return 'কমপক্ষে ১ দিন লিখুন';
+                  if (number == null || number < 1)
+                    return 'কমপক্ষে ১ দিন লিখুন';
                   return null;
                 },
               ),
@@ -391,13 +504,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.10),
+                    color: context.shopColors.accent.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+                    border: Border.all(
+                        color:
+                            context.shopColors.accent.withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.medication_outlined, color: AppColors.accentDark),
+                      Icon(Icons.medication_outlined,
+                          color: context.shopColors.accentDark),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -426,9 +542,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     );
   }
 
-  String? Function(String?) _validateNonNegativeDecimal(String label) => (value) {
+  String? Function(String?) _validateNonNegativeDecimal(String label) =>
+      (value) {
         final number = double.tryParse(value ?? '');
         if (number == null || number < 0) return 'সঠিক $label লিখুন';
+        return null;
+      };
+
+  String? Function(String?) _validatePositiveDecimal(String label) => (value) {
+        final number = double.tryParse(value ?? '');
+        if (number == null || number <= 0) return 'শূন্যের বেশি $label লিখুন';
         return null;
       };
 

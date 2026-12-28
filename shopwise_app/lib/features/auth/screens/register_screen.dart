@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../providers/auth_provider.dart';
 import '../../shop/screens/shop_setup_screen.dart';
 import '../widgets/auth_button.dart';
@@ -52,10 +52,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     if (success) {
       // Navigate to shop setup (new users don't have shop)
-      Navigator.of(context).pushReplacement(
+      // Registration authenticates the new user too; clear the welcome and
+      // login routes so Back cannot return to signed-out screens.
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
           builder: (_) => const ShopSetupScreen(),
         ),
+        (route) => false,
       );
     } else {
       // Show error
@@ -63,7 +66,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error ?? 'Registration failed'),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
@@ -74,12 +77,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final authState = ref.watch(authProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: Icon(Icons.arrow_back, color: context.shopColors.textPrimary),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -92,24 +95,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Title
-                const Text(
+                Text(
                   'নিবন্ধন করুন',
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: context.shopColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'আপনার নতুন অ্যাকাউন্ট তৈরি করুন',
                   style: TextStyle(
                     fontSize: 16,
-                    color: Colors.black54,
+                    color: context.shopColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 32),
-                
+
                 // Name field
                 AuthTextField(
                   controller: _nameController,
@@ -129,7 +132,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Phone field
                 AuthTextField(
                   controller: _phoneController,
@@ -150,7 +153,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Email field
                 AuthTextField(
                   controller: _emailController,
@@ -171,7 +174,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Password field
                 AuthTextField(
                   controller: _passwordController,
@@ -181,7 +184,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                     ),
                     onPressed: () {
                       setState(() {
@@ -197,14 +202,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     if (value.length < 8) {
                       return 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষর হতে হবে';
                     }
-                    if (!RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)').hasMatch(value)) {
+                    if (!RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)')
+                        .hasMatch(value)) {
                       return 'পাসওয়ার্ডে বড় হাতের অক্ষর, ছোট হাতের অক্ষর এবং সংখ্যা থাকতে হবে';
                     }
                     return null;
                   },
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Confirm password field
                 AuthTextField(
                   controller: _confirmPasswordController,
@@ -236,7 +242,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 32),
-                
+
                 // Register button
                 AuthButton(
                   text: 'নিবন্ধন করুন',
@@ -244,14 +250,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   isLoading: authState.isLoading,
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Login link
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       'ইতিমধ্যে অ্যাকাউন্ট আছে? ',
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: context.shopColors.textSecondary),
                     ),
                     TextButton(
                       onPressed: authState.isLoading
@@ -263,10 +269,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 ),
                               );
                             },
-                      child: const Text(
+                      child: Text(
                         'লগইন করুন',
                         style: TextStyle(
-                          color: AppColors.primary,
+                          color: context.shopColors.primary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

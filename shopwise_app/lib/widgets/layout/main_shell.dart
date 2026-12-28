@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/shopwise_palette.dart';
 import '../../features/auth/screens/welcome_screen.dart';
 import '../../features/customers/screens/customer_list_screen.dart';
 import '../../features/dashboard/screens/admin_feedback_screen.dart';
@@ -15,6 +15,7 @@ import '../../features/products/screens/products_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/reports/screens/report_screen.dart';
 import '../../features/sales/screens/create_sale_screen.dart';
+import '../../features/sales/screens/library_issue_history_screen.dart';
 import '../../features/sales/screens/sale_history_screen.dart';
 import '../../models/shop_model.dart';
 import '../../providers/auth_provider.dart';
@@ -22,7 +23,9 @@ import '../../providers/feedback_provider.dart';
 import '../../providers/internet_status_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/shop_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../services/account_deletion_service.dart';
+import '../../services/offline_sale_queue.dart';
 
 /// Riverpod provider that tracks the current shell tab index (0–4, skipping 2).
 final _shellIndexProvider = StateProvider<int>((ref) => 0);
@@ -123,7 +126,7 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
       style: DefaultTextStyle.of(context).style,
       overflow: TextOverflow.ellipsis,
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         // PageView so swipe between tabs works naturally.
         body: Column(
           children: [
@@ -177,24 +180,97 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
 
   Future<void> _logout(BuildContext context, AppLocalizations l) async {
     Navigator.of(context).pop(); // close sheet
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dlg) => AlertDialog(
-        title: Text(l.confirmLogoutTitle),
-        content: Text(l.confirmLogoutMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dlg).pop(false),
-            child: Text(l.no),
+
+    // ── Check for unsynced pending sales ─────────────────────────────────────
+    final hasUnsynced = await OfflineSaleQueue.instance.hasUnsyncedEntries();
+    if (!context.mounted) return;
+
+    if (hasUnsynced) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dlg) => AlertDialog(
+          title: Text(
+            l.isBn ? 'Pending বিক্রি আছে!' : 'Pending sales exist!',
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dlg).pop(true),
-            child: Text(l.yes),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.orange.shade300),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        color: Colors.orange, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l.isBn
+                            ? 'কিছু বিক্রি এখনো sync হয়নি। লগআউট করলে সেগুলো '
+                                'এই ডিভাইস থেকে মুছে যাবে এবং আর sync হবে না।'
+                            : 'Some sales are not yet synced. Logging out '
+                                'will remove them from this device — they '
+                                'will not be committed.',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l.isBn
+                    ? 'লগআউটের আগে ইন্টারনেট সংযোগ দিয়ে sync সম্পন্ন করুন।'
+                    : 'Connect to the internet and wait for sync before logging out.',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dlg).pop(false),
+              child: Text(l.isBn ? 'বাতিল' : 'Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: Colors.orange.shade700),
+              onPressed: () => Navigator.of(dlg).pop(true),
+              child: Text(
+                l.isBn ? 'তারপরও লগআউট' : 'Logout anyway',
+              ),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !context.mounted) return;
+    } else {
+      // No pending — normal confirmation.
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dlg) => AlertDialog(
+          title: Text(l.confirmLogoutTitle),
+          content: Text(l.confirmLogoutMessage),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dlg).pop(false),
+              child: Text(l.no),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dlg).pop(true),
+              child: Text(l.yes),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+    }
+
     await ref.read(authProvider.notifier).logout();
     if (!context.mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
@@ -217,7 +293,7 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
                 ? 'গোপনীয়তা নীতি খোলা যায়নি।'
                 : 'Could not open the Privacy Policy.',
           ),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
@@ -239,7 +315,7 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
                 ? 'শর্তাবলী খোলা যায়নি।'
                 : 'Could not open Terms & Conditions.',
           ),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
@@ -261,7 +337,7 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
                 ? 'অ্যাকাউন্ট মুছে ফেলার পৃষ্ঠা খোলা যায়নি।'
                 : 'Could not open the account deletion page.',
           ),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
@@ -275,9 +351,9 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
+        icon: Icon(
           Icons.warning_amber_rounded,
-          color: AppColors.error,
+          color: context.shopColors.error,
           size: 34,
         ),
         title: Text(l.isBn ? 'অ্যাকাউন্ট মুছে ফেলবেন?' : 'Delete account?'),
@@ -292,7 +368,8 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
             child: Text(l.isBn ? 'বাতিল' : 'Cancel'),
           ),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+                backgroundColor: context.shopColors.error),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             icon: const Icon(Icons.delete_forever_rounded),
             label: Text(l.isBn ? 'সব মুছে ফেলুন' : 'Delete everything'),
@@ -329,7 +406,8 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
               child: Text(l.isBn ? 'বাতিল' : 'Cancel'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+              style: FilledButton.styleFrom(
+                  backgroundColor: context.shopColors.error),
               onPressed: () =>
                   Navigator.of(dialogContext).pop(passwordController.text),
               child: Text(l.isBn ? 'চালিয়ে যান' : 'Continue'),
@@ -344,8 +422,8 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      builder: (_) => Center(
+        child: CircularProgressIndicator(color: context.shopColors.primary),
       ),
     );
 
@@ -370,7 +448,7 @@ class _ShopWiseShellState extends ConsumerState<ShopWiseShell>
           content: Text(
             '${l.isBn ? 'অ্যাকাউন্ট মুছতে সমস্যা হয়েছে' : 'Account deletion failed'}: $detail',
           ),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
           duration: const Duration(seconds: 8),
         ),
       );
@@ -385,13 +463,13 @@ class _OfflineNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.accent.withValues(alpha: 0.12),
+        color: context.shopColors.accent.withValues(alpha: 0.12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           child: Row(
             children: [
-              const Icon(Icons.wifi_off_rounded,
-                  color: AppColors.accent, size: 20),
+              Icon(Icons.wifi_off_rounded,
+                  color: context.shopColors.accent, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -399,8 +477,8 @@ class _OfflineNotice extends StatelessWidget {
                       ? 'ইন্টারনেট নেই — ক্যাশে থাকা তথ্য দেখুন; বিক্রি সংরক্ষণে সংযোগ দরকার।'
                       : 'You are offline. Cached data may be available; connect to save sales.',
                   softWrap: true,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: context.shopColors.textPrimary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -426,14 +504,14 @@ class _ShopWiseBottomBar extends StatelessWidget {
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 360;
           return DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
+            decoration: BoxDecoration(
+              color: context.shopColors.surface,
               border: Border(
-                top: BorderSide(color: AppColors.border),
+                top: BorderSide(color: context.shopColors.border),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.cardShadow,
+                  color: context.shopColors.cardShadow,
                   blurRadius: 16,
                   offset: Offset(0, -4),
                 ),
@@ -517,11 +595,12 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.primary : AppColors.textDisabled;
+    final color =
+        active ? context.shopColors.primary : context.shopColors.textDisabled;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        splashColor: AppColors.primary.withValues(alpha: 0.08),
+        splashColor: context.shopColors.primary.withValues(alpha: 0.08),
         highlightColor: Colors.transparent,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -599,11 +678,11 @@ class _ShopWiseFAB extends StatelessWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: AppColors.accent,
+                color: context.shopColors.accent,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.accent.withValues(alpha: 0.35),
+                    color: context.shopColors.accent.withValues(alpha: 0.35),
                     blurRadius: 14,
                     offset: const Offset(0, 4),
                   ),
@@ -654,8 +733,8 @@ class _MoreSheet extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SingleChildScrollView(
@@ -673,7 +752,7 @@ class _MoreSheet extends ConsumerWidget {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: AppColors.border,
+                      color: context.shopColors.border,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -690,6 +769,14 @@ class _MoreSheet extends ConsumerWidget {
                     );
                   },
                 ),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(Icons.dark_mode_outlined),
+                  title: Text(l.isBn ? 'ডার্ক মোড' : 'Dark mode'),
+                  value: ref.watch(themeModeProvider) == ThemeMode.dark,
+                  onChanged: (enabled) => ref
+                      .read(themeModeProvider.notifier)
+                      .setMode(enabled ? ThemeMode.dark : ThemeMode.light),
+                ),
                 _SheetTile(
                   icon: Icons.receipt_long_rounded,
                   label: isLibrary
@@ -704,6 +791,19 @@ class _MoreSheet extends ConsumerWidget {
                     );
                   },
                 ),
+                if (isLibrary)
+                  _SheetTile(
+                    icon: Icons.assignment_return_outlined,
+                    label: l.isBn ? 'চলমান বই ও ফেরত' : 'Loans & Returns',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LibraryIssueHistoryScreen(),
+                        ),
+                      );
+                    },
+                  ),
                 _SheetTile(
                   icon: Icons.people_alt_rounded,
                   label:
@@ -733,7 +833,7 @@ class _MoreSheet extends ConsumerWidget {
                   _SheetTile(
                     icon: Icons.admin_panel_settings_rounded,
                     label: l.isBn ? 'অ্যাডমিন প্যানেল' : 'Admin Panel',
-                    color: AppColors.accent,
+                    color: context.shopColors.accent,
                     onTap: () {
                       Navigator.of(context).pop();
                       Navigator.of(context).push(
@@ -773,7 +873,7 @@ class _MoreSheet extends ConsumerWidget {
                 _SheetTile(
                   icon: Icons.delete_forever_outlined,
                   label: l.isBn ? 'অ্যাকাউন্ট মুছুন' : 'Delete Account',
-                  color: AppColors.error,
+                  color: context.shopColors.error,
                   onTap: () {
                     Navigator.of(context).pop();
                     onDeleteAccount();
@@ -783,7 +883,7 @@ class _MoreSheet extends ConsumerWidget {
                 _SheetTile(
                   icon: Icons.logout_rounded,
                   label: l.logout,
-                  color: AppColors.error,
+                  color: context.shopColors.error,
                   onTap: onLogout,
                 ),
               ],
@@ -841,9 +941,10 @@ class _SheetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.textPrimary;
+    final scheme = Theme.of(context).colorScheme;
+    final c = color ?? scheme.onSurface;
     return ListTile(
-      leading: Icon(icon, color: color ?? AppColors.primary, size: 22),
+      leading: Icon(icon, color: color ?? scheme.primary, size: 22),
       title: Text(
         label,
         style: TextStyle(

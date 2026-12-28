@@ -9,7 +9,6 @@ import '../models/user_model.dart';
 
 /// Authentication service
 class AuthService {
-
   AuthService({
     Dio? dio,
     SecureStorage? secureStorage,
@@ -69,13 +68,13 @@ class AuthService {
         if (data is Map<String, dynamic>) {
           final message = data['message'] as String? ?? 'Registration failed';
           final errors = data['errors'] as List?;
-          
+
           var errorMessage = message;
           if (errors != null && errors.isNotEmpty) {
             final firstError = errors[0] as Map<String, dynamic>;
             errorMessage = firstError['message'] as String? ?? message;
           }
-          
+
           throw ApiException(
             message: errorMessage,
             statusCode: e.response!.statusCode,
@@ -153,7 +152,7 @@ class AuthService {
   Future<UserModel> getCurrentUser() async {
     try {
       final token = await _secureStorage.getToken();
-      
+
       if (token == null) {
         throw ApiException(message: 'No authentication token found');
       }
@@ -190,7 +189,7 @@ class AuthService {
           statusCode: 401,
         );
       }
-      
+
       throw ApiException(
         message: e.message ?? 'Network error',
         statusCode: e.response?.statusCode,
@@ -207,7 +206,7 @@ class AuthService {
   Future<void> logout() async {
     try {
       final token = await _secureStorage.getToken();
-      
+
       if (token != null) {
         try {
           await _dio.post<dynamic>(

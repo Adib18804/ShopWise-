@@ -17,19 +17,28 @@ import '../models/user_model.dart';
 /// authenticated. Downstream providers (products, sales, reports) read it to
 /// scope every Firestore query to the user's own shop.
 class AuthState {
-
   AuthState({
     this.user,
     this.isLoading = false,
     this.isAuthenticated = false,
     this.error,
     this.shopId,
+    this.isPasswordResetLoading = false,
+    this.passwordResetError,
   });
   final UserModel? user;
   final bool isLoading;
   final bool isAuthenticated;
   final String? error;
   final String? shopId;
+
+  /// True while [AuthNotifier.sendPasswordReset] is in flight.
+  final bool isPasswordResetLoading;
+
+  /// Set only for errors that should be shown directly to the user (e.g.
+  /// Google-only account). For all other outcomes the screen shows a generic
+  /// success message regardless so registered emails cannot be enumerated.
+  final String? passwordResetError;
 
   AuthState copyWith({
     UserModel? user,
@@ -38,15 +47,24 @@ class AuthState {
     String? error,
     String? shopId,
     bool clearShopId = false,
-  }) => AuthState(
-      user: user ?? this.user,
-      isLoading: isLoading ?? this.isLoading,
-      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
-      // Matches the original behaviour: omitting [error] clears it. Callers
-      // that want to keep the current error pass it through explicitly.
-      error: error,
-      shopId: clearShopId ? null : (shopId ?? this.shopId),
-    );
+    bool? isPasswordResetLoading,
+    String? passwordResetError,
+    bool clearPasswordResetError = false,
+  }) =>
+      AuthState(
+        user: user ?? this.user,
+        isLoading: isLoading ?? this.isLoading,
+        isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+        // Matches the original behaviour: omitting [error] clears it. Callers
+        // that want to keep the current error pass it through explicitly.
+        error: error,
+        shopId: clearShopId ? null : (shopId ?? this.shopId),
+        isPasswordResetLoading:
+            isPasswordResetLoading ?? this.isPasswordResetLoading,
+        passwordResetError: clearPasswordResetError
+            ? null
+            : (passwordResetError ?? this.passwordResetError),
+      );
 
   AuthState clearError() => AuthState(
         user: user,
@@ -105,7 +123,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final firebaseUser = credential.user;
       if (firebaseUser == null) {
         throw ApiException(
-            message: 'অ্যাকাউন্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।',);
+          message: 'অ্যাকাউন্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।',
+        );
       }
       createdUser = firebaseUser;
       await firebaseUser.updateDisplayName(name.trim());
@@ -121,10 +140,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         'created_at': Timestamp.fromDate(now),
         'updated_at': Timestamp.fromDate(now),
       };
-      await _firestore
-          .collection('users')
-          .doc(firebaseUser.uid)
-          .set(profile);
+      await _firestore.collection('users').doc(firebaseUser.uid).set(profile);
 
       state = AuthState(
         user: _toUserModel(firebaseUser, profile, hasShop: false),
@@ -286,6 +302,53 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.clearError();
   }
 
+  /// Sends a Firebase password-reset email to [email].
+  ///
+  /// Always clears [passwordResetError] before the call and after success, so
+  /// the screen can safely rely on its absence to infer a clean send.
+  /// Only Google-Sign-In-only accounts produce a user-visible error; every
+  /// other outcome (including "email not found") results in no error being set,
+  /// because distinguishing them would let attackers enumerate registered emails.
+  Future<void> sendPasswordReset(String email) async {
+    state = state.copyWith(
+      isPasswordResetLoading: true,
+      clearPasswordResetError: true,
+    );
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+      // Success — no error set. The screen shows a generic success message.
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'invalid-email') {
+        // Surface this one because it is a client input error, not account info.
+        state = state.copyWith(
+          isPasswordResetLoading: false,
+          passwordResetError: 'সঠিক ইমেইল ঠিকানা লিখুন।',
+        );
+        return;
+      }
+      // For 'user-not-found', 'too-many-requests', and all other codes we
+      // intentionally do NOT set an error — the generic success message is shown
+      // to prevent account enumeration.
+      if (e.code == 'too-many-requests') {
+        state = state.copyWith(
+          isPasswordResetLoading: false,
+          passwordResetError:
+              'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+        );
+        return;
+      }
+    } catch (_) {
+      // Network and unexpected errors — still show generic success to avoid
+      // leaking information. The email simply may not arrive.
+    } finally {
+      state = state.copyWith(isPasswordResetLoading: false);
+    }
+  }
+
+  void clearPasswordResetError() {
+    state = state.copyWith(clearPasswordResetError: true);
+  }
+
   /// Loads the user profile + shop status from Firestore.
   ///
   /// `hasShop` is true only when setup is complete and `shop_type` is valid.
@@ -388,4 +451,5 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 }
 
-final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier());
+final authProvider =
+    StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier());

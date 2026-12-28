@@ -1,6 +1,5 @@
 /// Sale payload sent to the sales engine (Firestore).
 class SaleRequest {
-
   const SaleRequest({
     required this.items,
     this.discount = 0,
@@ -14,6 +13,7 @@ class SaleRequest {
   final double discount;
   final List<SaleRequestPayment> payments;
   final int? customerId;
+
   /// Firestore document id of the customer; replaces the legacy numeric id
   /// for Firestore-backed sales.
   final String? customerDocId;
@@ -25,13 +25,11 @@ class SaleRequest {
         'discount': discount,
         'payments': payments.map((payment) => payment.toJson()).toList(),
         if (customerId != null) 'customer_id': customerId,
-        if (returnDate != null)
-          'return_date': returnDate!.toIso8601String(),
+        if (returnDate != null) 'return_date': returnDate!.toIso8601String(),
       };
 }
 
 class SaleRequestItem {
-
   const SaleRequestItem({
     required this.productId,
     required this.quantity,
@@ -49,7 +47,6 @@ class SaleRequestItem {
 }
 
 class SaleRequestPayment {
-
   const SaleRequestPayment({required this.amount, required this.paymentMethod});
   final double amount;
   final String paymentMethod;

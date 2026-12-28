@@ -3,9 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/daily_report_model.dart';
 import '../../../providers/reports_provider.dart';
+import 'period_report_screen.dart';
 
 class ReportScreen extends ConsumerStatefulWidget {
   const ReportScreen({super.key});
@@ -29,10 +30,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-            '\u09a6\u09c8\u09a8\u09bf\u0995 \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f',),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+          '\u09a6\u09c8\u09a8\u09bf\u0995 \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f',
+        ),
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         actions: [
+          IconButton(
+            tooltip: 'মাসিক ও বার্ষিক রিপোর্ট',
+            icon: const Icon(Icons.date_range_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const PeriodReportScreen())),
+          ),
           IconButton(
             tooltip: '\u0986\u09aa\u09a1\u09c7\u099f',
             onPressed: state.isLoading
@@ -50,13 +58,14 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
+                gradient: context.shopColors.primaryGradient,
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
                   BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.22),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),),
+                    color: context.shopColors.primary.withValues(alpha: 0.22),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
                 ],
               ),
               child: Row(
@@ -66,38 +75,47 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                            '\u0986\u099c\u0995\u09c7\u09b0 \u09b8\u09be\u09b0\u09be\u0982\u09b6',
-                            style:
-                                TextStyle(color: Colors.white70, fontSize: 14),),
+                          '\u0986\u099c\u0995\u09c7\u09b0 \u09b8\u09be\u09b0\u09be\u0982\u09b6',
+                          style: TextStyle(color: Colors.white70, fontSize: 14),
+                        ),
                         SizedBox(height: 8),
                         Text(
-                            '\u09b8\u09be\u09b0\u09be\u09a6\u09bf\u09a8\u09c7\u09b0 \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,),),
+                          '\u09b8\u09be\u09b0\u09be\u09a6\u09bf\u09a8\u09c7\u09b0 \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   if (state.isLoading && report == null)
                     const SizedBox.square(
-                        dimension: 28,
-                        child: CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2.5,),)
+                      dimension: 28,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
                   else
-                    Text('\u09F3${_amount(report?.totalSalesAmount ?? 0)}',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 25,
-                            fontWeight: FontWeight.bold,),),
+                    Text(
+                      '\u09F3${_amount(report?.totalSalesAmount ?? 0)}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 25,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                 ],
               ),
             ),
             if (state.error != null && report == null) ...[
               const SizedBox(height: 14),
               _ErrorCard(
-                  message: state.error!,
-                  onRetry: () => ref.read(reportsProvider.notifier).load(),),
+                message: state.error!,
+                onRetry: () => ref.read(reportsProvider.notifier).load(),
+              ),
             ],
             if (report != null) ...[
               const SizedBox(height: 20),
@@ -124,10 +142,40 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 icon: Icons.account_balance_wallet_outlined,
                 colors: const [Color(0xFF2E7D32), Color(0xFF66BB6A)],
               ),
+              if (report.paidByMethod.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'আজকের আদায়ের মাধ্যম',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        ...report.paidByMethod.entries.map(
+                          (entry) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(_paymentLabel(entry.key))),
+                                Text('৳${_amount(entry.value)}'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               const Text(
-                  '\u0997\u09a4 \u09b8\u09be\u09a4 \u09a6\u09bf\u09a8\u09c7\u09b0 \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),),
+                '\u0997\u09a4 \u09b8\u09be\u09a4 \u09a6\u09bf\u09a8\u09c7\u09b0 \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 12),
               _SalesTrendCard(points: report.salesTrend),
             ],
@@ -144,12 +192,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 }
 
 class _StatCard extends StatelessWidget {
-
-  const _StatCard(
-      {required this.title,
-      required this.value,
-      required this.icon,
-      required this.colors,});
+  const _StatCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.colors,
+  });
   final String title;
   final String value;
   final IconData icon;
@@ -159,11 +207,14 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(18),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x12000000), blurRadius: 14, offset: Offset(0, 5),),
+              color: Color(0x12000000),
+              blurRadius: 14,
+              offset: Offset(0, 5),
+            ),
           ],
         ),
         child: Row(
@@ -172,23 +223,33 @@ class _StatCard extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: colors),
-                  borderRadius: BorderRadius.circular(16),),
+                gradient: LinearGradient(colors: colors),
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Icon(icon, color: Colors.white, size: 28),
             ),
             const SizedBox(width: 14),
             Expanded(
-                child: Text(title,
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 14,),),),
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: context.shopColors.textSecondary,
+                  fontSize: 14,
+                ),
+              ),
+            ),
             const SizedBox(width: 8),
             Flexible(
-                child: Text(value,
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,),),),
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: context.shopColors.textPrimary,
+                ),
+              ),
+            ),
           ],
         ),
       );
@@ -204,7 +265,6 @@ class _StatCard extends StatelessWidget {
 }
 
 class _SalesTrendCard extends StatelessWidget {
-
   const _SalesTrendCard({required this.points});
   final List<SalesTrendPoint> points;
 
@@ -212,30 +272,39 @@ class _SalesTrendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final safePoints = points.length == 7 ? points : const <SalesTrendPoint>[];
     final maxSales = safePoints.fold<double>(
-        0, (max, point) => point.salesAmount > max ? point.salesAmount : max,);
+      0,
+      (max, point) => point.salesAmount > max ? point.salesAmount : max,
+    );
     final maxY = maxSales == 0 ? 100.0 : maxSales * 1.2;
 
     return Container(
       height: 260,
       padding: const EdgeInsets.fromLTRB(12, 20, 16, 12),
       decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x12000000), blurRadius: 14, offset: Offset(0, 5),),
-          ],),
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 14,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
       child: safePoints.isEmpty
           ? const Center(
               child: Text(
-                  '\u09ac\u09bf\u0995\u09cd\u09b0\u09bf\u09b0 \u09a4\u09a5\u09cd\u09af \u09aa\u09be\u0993\u09df\u09be \u09af\u09be\u09df\u09a8\u09bf',),)
+                '\u09ac\u09bf\u0995\u09cd\u09b0\u09bf\u09b0 \u09a4\u09a5\u09cd\u09af \u09aa\u09be\u0993\u09df\u09be \u09af\u09be\u09df\u09a8\u09bf',
+              ),
+            )
           : LineChart(
               LineChartData(
                 minY: 0,
                 maxY: maxY,
                 gridData: FlGridData(
-                    drawVerticalLine: false,
-                    horizontalInterval: maxY / 4,),
+                  drawVerticalLine: false,
+                  horizontalInterval: maxY / 4,
+                ),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(),
@@ -252,11 +321,15 @@ class _SalesTrendCard extends StatelessWidget {
                           return const SizedBox.shrink();
                         }
                         return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(_weekday(safePoints[index].date),
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.textSecondary,),),);
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            _weekday(safePoints[index].date),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: context.shopColors.textSecondary,
+                            ),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -266,21 +339,27 @@ class _SalesTrendCard extends StatelessWidget {
                     spots: safePoints
                         .asMap()
                         .entries
-                        .map((entry) => FlSpot(
-                            entry.key.toDouble(), entry.value.salesAmount,),)
+                        .map(
+                          (entry) => FlSpot(
+                            entry.key.toDouble(),
+                            entry.value.salesAmount,
+                          ),
+                        )
                         .toList(),
                     isCurved: true,
-                    color: AppColors.primary,
+                    color: context.shopColors.primary,
                     barWidth: 4,
                     belowBarData: BarAreaData(
-                        show: true,
-                        gradient: LinearGradient(
-                            colors: [
-                              AppColors.primary.withValues(alpha: 0.25),
-                              AppColors.primary.withValues(alpha: 0.02),
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,),),
+                      show: true,
+                      gradient: LinearGradient(
+                        colors: [
+                          context.shopColors.primary.withValues(alpha: 0.25),
+                          context.shopColors.primary.withValues(alpha: 0.02),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -296,24 +375,27 @@ class _SalesTrendCard extends StatelessWidget {
 }
 
 class _ErrorCard extends StatelessWidget {
-
   const _ErrorCard({required this.message, required this.onRetry});
   final String message;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) => Card(
-        color: Colors.red.shade50,
+        color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.errorContainer : Colors.red.shade50,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(children: [
-            Text(message, textAlign: TextAlign.center),
-            TextButton.icon(
+          child: Column(
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              TextButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
                 label: const Text(
-                    '\u0986\u09ac\u09be\u09b0 \u099a\u09c7\u09b7\u09cd\u099f\u09be',),),
-          ],),
+                  '\u0986\u09ac\u09be\u09b0 \u099a\u09c7\u09b7\u09cd\u099f\u09be',
+                ),
+              ),
+            ],
+          ),
         ),
       );
 
@@ -326,6 +408,17 @@ class _ErrorCard extends StatelessWidget {
 }
 
 String _amount(double value) => value.toStringAsFixed(2);
+
+String _paymentLabel(String value) => switch (value.toLowerCase()) {
+      'cash' => 'নগদ',
+      'bkash' => 'বিকাশ',
+      'nagad' => 'নগদ (Nagad)',
+      'rocket' => 'রকেট',
+      'card' => 'কার্ড',
+      'bank' || 'bank_transfer' => 'ব্যাংক',
+      'unknown' => 'অন্যান্য / উল্লেখ নেই',
+      _ => value,
+    };
 
 String _quantity(double value) => value == value.roundToDouble()
     ? value.toInt().toString()

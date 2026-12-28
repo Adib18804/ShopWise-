@@ -6,7 +6,6 @@ import '../services/shop_service.dart';
 
 /// Shop state
 class ShopState {
-
   ShopState({
     this.shop,
     this.isLoading = false,
@@ -23,23 +22,23 @@ class ShopState {
     bool? isLoading,
     bool? hasShop,
     String? error,
-  }) => ShopState(
-      shop: shop ?? this.shop,
-      isLoading: isLoading ?? this.isLoading,
-      hasShop: hasShop ?? this.hasShop,
-      error: error,
-    );
+  }) =>
+      ShopState(
+        shop: shop ?? this.shop,
+        isLoading: isLoading ?? this.isLoading,
+        hasShop: hasShop ?? this.hasShop,
+        error: error,
+      );
 
   ShopState clearError() => ShopState(
-      shop: shop,
-      isLoading: isLoading,
-      hasShop: hasShop,
-    );
+        shop: shop,
+        isLoading: isLoading,
+        hasShop: hasShop,
+      );
 }
 
 /// Shop state notifier
 class ShopNotifier extends StateNotifier<ShopState> {
-
   ShopNotifier(this._shopService) : super(ShopState());
   final ShopService _shopService;
 
@@ -57,9 +56,7 @@ class ShopNotifier extends StateNotifier<ShopState> {
           hasShop: true,
         );
       } else {
-        state = ShopState(
-          
-        );
+        state = ShopState();
       }
     } catch (e) {
       state = ShopState(
@@ -171,9 +168,7 @@ class ShopNotifier extends StateNotifier<ShopState> {
     try {
       await _shopService.deleteShop();
 
-      state = ShopState(
-        
-      );
+      state = ShopState();
 
       return true;
     } catch (e) {
@@ -203,4 +198,5 @@ final shopProvider = StateNotifierProvider<ShopNotifier, ShopState>((ref) {
 /// Current business type used to activate shop-specific UI and rules.
 /// Missing shop data defaults to general for compatibility with existing
 /// accounts and while the shop record is loading.
-final shopTypeProvider = Provider<ShopType>((ref) => ref.watch(shopProvider).shop?.shopType ?? ShopType.general);
+final shopTypeProvider = Provider<ShopType>(
+    (ref) => ref.watch(shopProvider).shop?.shopType ?? ShopType.general);

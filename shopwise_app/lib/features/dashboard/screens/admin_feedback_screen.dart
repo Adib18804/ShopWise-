@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/feedback_model.dart';
 import '../../../providers/feedback_provider.dart';
 import '../../../providers/language_provider.dart';
@@ -22,7 +22,7 @@ class AdminFeedbackScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.shopColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -47,7 +47,7 @@ class AdminFeedbackScreen extends ConsumerWidget {
                         height: 4,
                         margin: const EdgeInsets.only(bottom: 18),
                         decoration: BoxDecoration(
-                          color: AppColors.border,
+                          color: context.shopColors.border,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -69,7 +69,7 @@ class AdminFeedbackScreen extends ConsumerWidget {
                       style: Theme.of(sheetContext)
                           .textTheme
                           .bodyMedium
-                          ?.copyWith(color: AppColors.textSecondary),
+                          ?.copyWith(color: context.shopColors.textSecondary),
                     ),
                     const SizedBox(height: 18),
                     TextField(
@@ -154,12 +154,16 @@ class AdminFeedbackScreen extends ConsumerWidget {
     }
   }
 
-  void _showMessage(BuildContext context, String message,
-      {required bool isError,}) {
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    required bool isError,
+  }) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
+        backgroundColor:
+            isError ? context.shopColors.error : context.shopColors.success,
       ),
     );
   }
@@ -175,15 +179,15 @@ class AdminFeedbackScreen extends ConsumerWidget {
     final claim = ref.watch(isFirebaseAdminProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         title: Text(l.isBn ? 'অ্যাডমিন প্যানেল' : 'Admin Panel'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
       ),
       body: claim.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+        loading: () => Center(
+          child: CircularProgressIndicator(color: context.shopColors.primary),
         ),
         error: (error, _) => _ErrorState(
           message: _errorText(error, l.isBn),
@@ -214,8 +218,8 @@ class AdminFeedbackScreen extends ConsumerWidget {
     }
 
     return feedbackState.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      loading: () => Center(
+        child: CircularProgressIndicator(color: context.shopColors.primary),
       ),
       error: (error, _) => _ErrorState(
         message: _errorText(error, isBn),
@@ -238,7 +242,7 @@ class AdminFeedbackScreen extends ConsumerWidget {
                         ? 'ব্যবহারকারীদের মতামত দেখুন এবং উত্তর দিন।'
                         : 'Review user feedback and send a response.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.shopColors.textSecondary,
                         ),
                   ),
                 ),
@@ -291,10 +295,10 @@ class _FeedbackCard extends StatelessWidget {
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
-      color: AppColors.surface,
+      color: context.shopColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.shopColors.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -314,12 +318,14 @@ class _FeedbackCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                 ),
-                _StatusTag(label: category, color: AppColors.primary),
+                _StatusTag(label: category, color: context.shopColors.primary),
                 _StatusTag(
                   label: resolved
                       ? (isBn ? 'সমাধান হয়েছে' : 'Resolved')
                       : (isBn ? 'অপেক্ষমাণ' : 'Pending'),
-                  color: resolved ? AppColors.success : AppColors.accent,
+                  color: resolved
+                      ? context.shopColors.success
+                      : context.shopColors.accent,
                 ),
               ],
             ),
@@ -331,7 +337,7 @@ class _FeedbackCard extends StatelessWidget {
                 softWrap: true,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.shopColors.textSecondary,
                     ),
               ),
             const SizedBox(height: 12),
@@ -340,7 +346,7 @@ class _FeedbackCard extends StatelessWidget {
             Text(
               DateFormat('dd MMM yyyy, hh:mm a').format(item.createdAt),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.shopColors.textSecondary,
                   ),
             ),
             if (response.isNotEmpty) ...[
@@ -395,7 +401,8 @@ class _FeedbackCard extends StatelessWidget {
     properties.add(DiagnosticsProperty<FeedbackModel>('item', item));
     properties.add(DiagnosticsProperty<bool>('isBn', isBn));
     properties.add(ObjectFlagProperty<VoidCallback>.has('onReply', onReply));
-    properties.add(ObjectFlagProperty<VoidCallback>.has('onResolve', onResolve));
+    properties
+        .add(ObjectFlagProperty<VoidCallback>.has('onResolve', onResolve));
   }
 }
 
@@ -445,10 +452,10 @@ class _EmptyFeedbackState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.mark_chat_read_outlined,
                 size: 56,
-                color: AppColors.primary,
+                color: context.shopColors.primary,
               ),
               const SizedBox(height: 12),
               Text(
@@ -467,7 +474,7 @@ class _EmptyFeedbackState extends StatelessWidget {
                 style: Theme.of(context)
                     .textTheme
                     .bodyMedium
-                    ?.copyWith(color: AppColors.textSecondary),
+                    ?.copyWith(color: context.shopColors.textSecondary),
               ),
             ],
           ),
@@ -524,10 +531,10 @@ class _ErrorState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.cloud_off_rounded,
                 size: 48,
-                color: AppColors.error,
+                color: context.shopColors.error,
               ),
               const SizedBox(height: 12),
               Text(

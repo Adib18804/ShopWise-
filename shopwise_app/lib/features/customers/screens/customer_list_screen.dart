@@ -1,15 +1,18 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
+import '../../../core/localized_digit_input_formatter.dart';
 import '../../../models/customer_model.dart';
 import '../../../models/shop_model.dart';
 import '../../../providers/customer_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/shop_provider.dart';
+import '../../../repositories/customer_repository.dart';
 
 /// Baki Khata — shows every customer with their outstanding balance.
 /// FAB opens the "New Customer" form; tapping a card opens "Record Payment".
@@ -34,13 +37,15 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
     final isLibrary = ref.watch(shopTypeProvider) == ShopType.library;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
-        title: Text(isLibrary
-            ? (l.isBn ? 'সদস্য' : 'Members')
-            : (l.isBn ? 'বাকি খাতা' : 'Customer Credit (Baki)'),),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        title: Text(
+          isLibrary
+              ? (l.isBn ? 'সদস্য' : 'Members')
+              : (l.isBn ? 'বাকি খাতা' : 'Customer Credit (Baki)'),
+        ),
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -50,21 +55,29 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
       ),
       body: _body(context, l, state, isLibrary: isLibrary),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.person_add_rounded, color: Colors.white),
+        backgroundColor: context.shopColors.primary,
+        icon: Icon(
+          Icons.person_add_rounded,
+          color: context.shopColors.textOnPrimary,
+        ),
         label: Text(
           isLibrary
               ? (l.isBn ? 'নতুন সদস্য' : 'New Member')
               : (l.isBn ? 'নতুন গ্রাহক' : 'New Customer'),
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: context.shopColors.textOnPrimary),
         ),
-        onPressed: () => _showNewCustomerSheet(context, l, isLibrary: isLibrary),
+        onPressed: () =>
+            _showNewCustomerSheet(context, l, isLibrary: isLibrary),
       ),
     );
   }
 
-  Widget _body(BuildContext context, AppLocalizations l, CustomerState state,
-      {required bool isLibrary,}) {
+  Widget _body(
+    BuildContext context,
+    AppLocalizations l,
+    CustomerState state, {
+    required bool isLibrary,
+  }) {
     if (state.isLoading && state.customers.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -75,7 +88,7 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(state.error!),
-            backgroundColor: AppColors.error,
+            backgroundColor: context.shopColors.error,
           ),
         );
         ref.read(customerProvider.notifier).clearMessages();
@@ -84,7 +97,7 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(state.successMessage!),
-            backgroundColor: AppColors.success,
+            backgroundColor: context.shopColors.success,
           ),
         );
         ref.read(customerProvider.notifier).clearMessages();
@@ -93,7 +106,9 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
 
     // Summary banner — total outstanding across all customers
     final totalDue = state.customers.fold<double>(
-        0, (sum, c) => sum + c.totalDue,);
+      0,
+      (sum, c) => sum + c.totalDue,
+    );
     final hasDue = totalDue > 0.005;
 
     return Column(
@@ -105,23 +120,25 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppColors.riskMedium.withValues(alpha: 0.85),
-                  AppColors.riskHigh.withValues(alpha: 0.85),
+                  context.shopColors.riskMedium.withValues(alpha: 0.85),
+                  context.shopColors.riskHigh.withValues(alpha: 0.85),
                 ],
               ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.account_balance_wallet_outlined,
-                    color: Colors.white,),
+                Icon(
+                  Icons.account_balance_wallet_outlined,
+                  color: context.shopColors.textOnAccent,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     l.isBn
                         ? 'মোট বাকি: ${l.formatAmount(totalDue)}'
                         : 'Total outstanding: ${l.formatAmount(totalDue)}',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.shopColors.textOnAccent,
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
@@ -136,15 +153,20 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.people_outline, size: 72,
-                          color: Colors.grey[400],),
+                      Icon(
+                        Icons.people_outline,
+                        size: 72,
+                        color: context.shopColors.textDisabled,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         isLibrary
                             ? (l.isBn ? 'কোনো সদস্য নেই' : 'No members yet')
                             : (l.isBn ? 'কোনো গ্রাহক নেই' : 'No customers yet'),
-                        style: const TextStyle(
-                            fontSize: 18, color: AppColors.textSecondary,),
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: context.shopColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -165,13 +187,28 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
                         l: l,
                         onPayment: () =>
                             _showPaymentSheet(context, customer, l),
+                        onHistory: () =>
+                            _showPaymentHistory(context, customer, l),
                         onCall: () => _callCustomer(context, customer, l),
                         onMessage: () => _messageCustomer(
-                            context, customer, l, shopName: shopName,),
+                          context,
+                          customer,
+                          l,
+                          shopName: shopName,
+                        ),
+                        onWhatsApp: () => _whatsappCustomer(
+                          context,
+                          customer,
+                          l,
+                          shopName: shopName,
+                        ),
                         onContact: () => _showContactSheet(
-                            context, customer, l, shopName,),
-                        onDelete: () =>
-                            _confirmDelete(context, customer, l),
+                          context,
+                          customer,
+                          l,
+                          shopName,
+                        ),
+                        onDelete: () => _confirmDelete(context, customer, l),
                       );
                     },
                   ),
@@ -196,7 +233,9 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
     );
     if (!launched && context.mounted) {
       _showContactError(
-          context, l.isBn ? 'কল অ্যাপ খোলা যায়নি' : 'Unable to open dialer',);
+        context,
+        l.isBn ? 'কল অ্যাপ খোলা যায়নি' : 'Unable to open dialer',
+      );
     }
   }
 
@@ -222,8 +261,43 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
       mode: LaunchMode.externalApplication,
     );
     if (!launched && context.mounted) {
-      _showContactError(context,
-          l.isBn ? 'মেসেজ অ্যাপ খোলা যায়নি' : 'Unable to open messaging app',);
+      _showContactError(
+        context,
+        l.isBn ? 'মেসেজ অ্যাপ খোলা যায়নি' : 'Unable to open messaging app',
+      );
+    }
+  }
+
+  Future<void> _whatsappCustomer(
+    BuildContext context,
+    CustomerModel customer,
+    AppLocalizations l, {
+    required String shopName,
+  }) async {
+    final rawPhone = customer.phone.trim();
+    if (rawPhone.isEmpty) {
+      _showContactError(context, l.isBn ? 'ফোন নম্বর নেই' : 'No phone number');
+      return;
+    }
+    final digits = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    final normalized = digits.startsWith('01') && digits.length == 11
+        ? '88$digits'
+        : digits;
+    final message = l.isBn
+        ? 'আসসালামু আলাইকুম, আপনার $shopName-এ ${l.formatAmount(customer.totalDue)} টাকা বাকি আছে। অনুগ্রহ করে পরিশোধ করুন।'
+        : 'Assalamu Alaikum, you have ${l.formatAmount(customer.totalDue)} due at $shopName. Please make the payment.';
+    final uri = Uri.parse(
+      'https://wa.me/$normalized?text=${Uri.encodeComponent(message)}',
+    );
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      _showContactError(
+        context,
+        l.isBn ? 'WhatsApp খোলা যায়নি' : 'Unable to open WhatsApp',
+      );
     }
   }
 
@@ -239,63 +313,84 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
       builder: (sheetContext) => SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: sheetContext.shopColors.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(customer.name,
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,),),
-            const SizedBox(height: 4),
-            Text(l.formatAmount(customer.totalDue),
-                style: const TextStyle(
-                    color: AppColors.riskHigh, fontWeight: FontWeight.w700,),),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _callCustomer(context, customer, l);
-                  },
-                  icon: const Icon(Icons.call),
-                  label: Text(l.isBn ? 'কল' : 'Call'),
-                  style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                customer.name,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: context.shopColors.textPrimary,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _messageCustomer(context, customer, l,
-                        shopName: shopName,);
-                  },
-                  icon: const Icon(Icons.sms_outlined),
-                  label: Text(l.isBn ? 'মেসেজ' : 'Message'),
-                  style:
-                      FilledButton.styleFrom(backgroundColor: AppColors.accent),
+              const SizedBox(height: 4),
+              Text(
+                l.formatAmount(customer.totalDue),
+                style: TextStyle(
+                  color: context.shopColors.riskHigh,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],),
-          ],),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _callCustomer(context, customer, l);
+                      },
+                      icon: const Icon(Icons.call),
+                      label: Text(l.isBn ? 'কল' : 'Call'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: context.shopColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _messageCustomer(
+                          context,
+                          customer,
+                          l,
+                          shopName: shopName,
+                        );
+                      },
+                      icon: const Icon(Icons.sms_outlined),
+                      label: Text(l.isBn ? 'মেসেজ' : 'Message'),
+                      style: FilledButton.styleFrom(
+                          backgroundColor: context.shopColors.accent),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   void _showContactError(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ───────────────────────────────────────────────────── New customer sheet ──
 
-  void _showNewCustomerSheet(BuildContext context, AppLocalizations l,
-      {required bool isLibrary,}) {
+  void _showNewCustomerSheet(
+    BuildContext context,
+    AppLocalizations l, {
+    required bool isLibrary,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -308,32 +403,158 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
   // ─────────────────────────────────────────────────── Record payment sheet ──
 
   void _showPaymentSheet(
-      BuildContext context, CustomerModel customer, AppLocalizations l,) {
+    BuildContext context,
+    CustomerModel customer,
+    AppLocalizations l,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
-      builder: (_) =>
-          _RecordPaymentSheet(customer: customer, l: l),
+      builder: (_) => SingleChildScrollView(
+          child: _RecordPaymentSheet(customer: customer, l: l)),
+    );
+  }
+
+  void _showPaymentHistory(
+    BuildContext context,
+    CustomerModel customer,
+    AppLocalizations l,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          decoration: BoxDecoration(
+            color: sheetContext.shopColors.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  l.isBn
+                      ? '${customer.name}-এর পেমেন্ট ইতিহাস'
+                      : '${customer.name} payment history',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+              ),
+              Expanded(
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream:
+                      CustomerRepository().paymentHistoryStream(customer.docId),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(l.isBn
+                            ? 'পেমেন্ট ইতিহাস লোড করা যায়নি'
+                            : 'Could not load payment history'),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final payments = snapshot.data!.docs;
+                    if (payments.isEmpty) {
+                      return Center(
+                        child: Text(l.isBn
+                            ? 'এখনো কোনো পেমেন্ট রেকর্ড নেই'
+                            : 'No recorded payments yet'),
+                      );
+                    }
+                    return ListView.builder(
+                      itemCount: payments.length,
+                      itemBuilder: (context, index) {
+                        final data = payments[index].data();
+                        final amount =
+                            (data['amount'] as num?)?.toDouble() ?? 0;
+                        final stamp = data['recorded_at'];
+                        final date = stamp is Timestamp ? stamp.toDate() : null;
+                        return ListTile(
+                          leading: const Icon(Icons.payments_outlined),
+                          title: Text(l.formatAmount(amount)),
+                          subtitle: Text(date == null
+                              ? '—'
+                              : '${_customerDate(date)} · '
+                                  '${(data['payment_method'] ?? 'cash') == 'cash' ? (l.isBn ? 'নগদ' : 'Cash') : data['payment_method']}'),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   // ──────────────────────────────────────────────────────── Delete confirm ──
 
   Future<void> _confirmDelete(
-      BuildContext context, CustomerModel customer, AppLocalizations l,) async {
+    BuildContext context,
+    CustomerModel customer,
+    AppLocalizations l,
+  ) async {
     final isLibrary = ref.read(shopTypeProvider) == ShopType.library;
+    final hasDue = customer.hasDue;
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text(isLibrary
-            ? (l.isBn ? 'সদস্য মুছবেন?' : 'Delete member?')
-            : (l.isBn ? 'গ্রাহক মুছবেন?' : 'Delete customer?'),),
-        content: Text(
-          l.isBn
-              ? '"${customer.name}" কে মুছে ফেলা হবে।'
-              : 'Delete "${customer.name}"?',
+        title: Text(
+          isLibrary
+              ? (l.isBn ? 'সদস্য মুছবেন?' : 'Delete member?')
+              : (l.isBn ? 'গ্রাহক মুছবেন?' : 'Delete customer?'),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l.isBn
+                  ? '"${customer.name}" কে মুছে ফেলা হবে।'
+                  : 'Delete "${customer.name}"?',
+            ),
+            // ── Outstanding due warning ──────────────────────────────────
+            if (hasDue) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.errorContainer : Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.outline : Colors.red.shade200),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        color: Colors.red, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l.isBn
+                            ? 'এই ${isLibrary ? "সদস্যের" : "গ্রাহকের"} '
+                                '${l.formatAmount(customer.totalDue)} টাকা বাকি আছে। '
+                                'মুছে ফেললে বাকির রেকর্ড চিরতরে হারিয়ে যাবে।'
+                            : 'This ${isLibrary ? "member" : "customer"} has '
+                                '${l.formatAmount(customer.totalDue)} outstanding. '
+                                'Deleting will permanently remove the due record.',
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.onErrorContainer : Colors.red),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
           TextButton(
@@ -341,9 +562,16 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
             child: Text(l.no),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+              backgroundColor:
+                  hasDue ? Colors.red.shade700 : context.shopColors.error,
+            ),
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: Text(l.yes),
+            child: Text(
+              hasDue
+                  ? (l.isBn ? 'তারপরও মুছুন' : 'Delete anyway')
+                  : l.yes,
+            ),
           ),
         ],
       ),
@@ -357,21 +585,24 @@ class _CustomerListScreenState extends ConsumerState<CustomerListScreen> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _CustomerCard extends StatelessWidget {
-
   const _CustomerCard({
     required this.customer,
     required this.l,
     required this.onPayment,
+    required this.onHistory,
     required this.onCall,
     required this.onMessage,
+    required this.onWhatsApp,
     required this.onContact,
     required this.onDelete,
   });
   final CustomerModel customer;
   final AppLocalizations l;
   final VoidCallback onPayment;
+  final VoidCallback onHistory;
   final VoidCallback onCall;
   final VoidCallback onMessage;
+  final VoidCallback onWhatsApp;
   final VoidCallback onContact;
   final VoidCallback onDelete;
 
@@ -380,93 +611,143 @@ class _CustomerCard extends StatelessWidget {
     final hasDue = customer.hasDue;
     return Card(
       elevation: 3,
-      shadowColor: Colors.black12,
+      shadowColor: context.shopColors.cardShadow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(
           children: [
-            Row(children: [
-              CircleAvatar(
-                radius: 23,
-                backgroundColor: hasDue
-                    ? AppColors.riskMedium.withValues(alpha: 0.12)
-                    : AppColors.primary.withValues(alpha: 0.1),
-                child: Text(
-                  customer.name.isNotEmpty
-                      ? customer.name[0].toUpperCase()
-                      : '?',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                    color: hasDue ? AppColors.riskMedium : AppColors.primary,
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 23,
+                  backgroundColor: hasDue
+                      ? context.shopColors.riskMedium.withValues(alpha: 0.12)
+                      : context.shopColors.primary.withValues(alpha: 0.1),
+                  child: Text(
+                    customer.name.isNotEmpty
+                        ? customer.name[0].toUpperCase()
+                        : '?',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: hasDue
+                          ? context.shopColors.riskMedium
+                          : context.shopColors.primary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(customer.name,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.textPrimary,),),
-                    if (customer.phone.isNotEmpty)
-                      Text(customer.phone,
-                          style: const TextStyle(
-                              fontSize: 13, color: AppColors.textSecondary,),),
-                  ],
-                ),
-              ),
-              if (hasDue)
-                InkWell(
-                  onTap: onContact,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Text(l.formatAmount(customer.totalDue),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.riskMedium,),),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        customer.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: context.shopColors.textPrimary,
+                        ),
+                      ),
+                      if (customer.phone.isNotEmpty)
+                        Text(
+                          customer.phone,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.shopColors.textSecondary,
+                          ),
+                        ),
+                      if (customer.lastPaymentAt != null)
+                        Text(
+                          l.isBn
+                              ? 'শেষ পেমেন্ট: ${_customerDate(customer.lastPaymentAt!)}'
+                              : 'Last payment: ${_customerDate(customer.lastPaymentAt!)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
                   ),
-                )
-              else
-                Text(l.isBn ? 'পরিষ্কার' : 'Clear',
-                    style: const TextStyle(
-                        color: AppColors.success, fontSize: 12,),),
-              IconButton(
-                icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                visualDensity: VisualDensity.compact,
-                onPressed: onDelete,
-              ),
-            ],),
-            if (hasDue) ...[
+                ),
+                if (hasDue)
+                  InkWell(
+                    onTap: onContact,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Text(
+                        l.formatAmount(customer.totalDue),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          color: context.shopColors.riskMedium,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    l.isBn ? 'পরিষ্কার' : 'Clear',
+                    style: TextStyle(
+                      color: context.shopColors.success,
+                      fontSize: 12,
+                    ),
+                  ),
+                IconButton(
+                  icon: Icon(Icons.delete_outline,
+                      color: context.shopColors.error),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDelete,
+                ),
+              ],
+            ),
+            if (hasDue || customer.lastPaymentAt != null) ...[
               const Divider(height: 14),
-              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                IconButton.outlined(
-                  onPressed: onCall,
-                  tooltip: l.isBn ? 'কল করুন' : 'Call customer',
-                  icon: const Icon(Icons.call, size: 19),
-                  visualDensity: VisualDensity.compact,
-                ),
-                const SizedBox(width: 6),
-                IconButton.outlined(
-                  onPressed: onMessage,
-                  tooltip: l.isBn ? 'মেসেজ পাঠান' : 'Message customer',
-                  icon: const Icon(Icons.sms_outlined, size: 19),
-                  visualDensity: VisualDensity.compact,
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: onPayment,
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: Text(l.isBn ? 'পেমেন্ট' : 'Pay'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.success),
-                ),
-              ],),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (hasDue) ...[
+                    IconButton.outlined(
+                      onPressed: onCall,
+                      tooltip: l.isBn ? 'কল করুন' : 'Call customer',
+                      icon: const Icon(Icons.call, size: 19),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      onPressed: onMessage,
+                      tooltip: l.isBn ? 'SMS পাঠান' : 'Send SMS',
+                      icon: const Icon(Icons.sms_outlined, size: 19),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.outlined(
+                      onPressed: onWhatsApp,
+                      tooltip: l.isBn ? 'WhatsApp রিমাইন্ডার' : 'WhatsApp reminder',
+                      icon: Icon(
+                        Icons.chat_outlined,
+                        size: 19,
+                        color: context.shopColors.success,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                  if (customer.lastPaymentAt != null)
+                    IconButton.outlined(
+                      onPressed: onHistory,
+                      tooltip: l.isBn ? 'পেমেন্ট ইতিহাস' : 'Payment history',
+                      icon: const Icon(Icons.history, size: 19),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: onPayment,
+                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    label: Text(l.isBn ? 'পেমেন্ট' : 'Pay'),
+                    style: TextButton.styleFrom(
+                        foregroundColor: context.shopColors.success),
+                  ),
+                ],
+              ),
             ],
           ],
         ),
@@ -479,18 +760,28 @@ class _CustomerCard extends StatelessWidget {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<CustomerModel>('customer', customer));
     properties.add(DiagnosticsProperty<AppLocalizations>('l', l));
-    properties.add(ObjectFlagProperty<VoidCallback>.has('onPayment', onPayment));
+    properties
+        .add(ObjectFlagProperty<VoidCallback>.has('onPayment', onPayment));
+    properties
+        .add(ObjectFlagProperty<VoidCallback>.has('onHistory', onHistory));
     properties.add(ObjectFlagProperty<VoidCallback>.has('onCall', onCall));
-    properties.add(ObjectFlagProperty<VoidCallback>.has('onMessage', onMessage));
-    properties.add(ObjectFlagProperty<VoidCallback>.has('onContact', onContact));
+    properties
+        .add(ObjectFlagProperty<VoidCallback>.has('onMessage', onMessage));
+    properties
+        .add(ObjectFlagProperty<VoidCallback>.has('onContact', onContact));
     properties.add(ObjectFlagProperty<VoidCallback>.has('onDelete', onDelete));
   }
+}
+
+String _customerDate(DateTime date) {
+  final localDate = date.toLocal();
+  return '${localDate.day.toString().padLeft(2, '0')}/'
+      '${localDate.month.toString().padLeft(2, '0')}/${localDate.year}';
 }
 
 // ─────────────────────────────────────────────────────── New Customer Sheet ──
 
 class _NewCustomerSheet extends ConsumerStatefulWidget {
-
   const _NewCustomerSheet({required this.l, required this.isLibrary});
   final AppLocalizations l;
   final bool isLibrary;
@@ -535,10 +826,11 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,),
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: context.shopColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.all(24),
@@ -554,7 +846,7 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 18),
                   decoration: BoxDecoration(
-                    color: Colors.grey[300],
+                    color: context.shopColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -563,10 +855,10 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
                 widget.isLibrary
                     ? (l.isBn ? 'নতুন সদস্য যোগ করুন' : 'Add New Member')
                     : (l.isBn ? 'নতুন গ্রাহক যোগ করুন' : 'Add New Customer'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: context.shopColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 20),
@@ -594,9 +886,7 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
-                    return l.isBn
-                        ? 'ফোন নম্বর প্রয়োজন'
-                        : 'Phone required';
+                    return l.isBn ? 'ফোন নম্বর প্রয়োজন' : 'Phone required';
                   }
                   return null;
                 },
@@ -607,16 +897,20 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
                 height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: context.shopColors.primary,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   onPressed: state.isSubmitting ? null : _submit,
                   child: state.isSubmitting
-                      ? const SizedBox.square(
+                      ? SizedBox.square(
                           dimension: 22,
                           child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2.5,),)
+                            color: context.shopColors.textOnPrimary,
+                            strokeWidth: 2.5,
+                          ),
+                        )
                       : Text(
                           l.isBn ? 'সংরক্ষণ করুন' : 'Save',
                           style: const TextStyle(fontSize: 16),
@@ -635,7 +929,6 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
 // ─────────────────────────────────────────────────── Record Payment Sheet ──
 
 class _RecordPaymentSheet extends ConsumerStatefulWidget {
-
   const _RecordPaymentSheet({required this.customer, required this.l});
   final CustomerModel customer;
   final AppLocalizations l;
@@ -653,6 +946,7 @@ class _RecordPaymentSheet extends ConsumerStatefulWidget {
 }
 
 class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
+  String _method = 'cash';
   final _amountCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -674,7 +968,7 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
     final amount = double.tryParse(_amountCtrl.text) ?? 0;
     final updated = await ref
         .read(customerProvider.notifier)
-        .recordPayment(widget.customer.docId, amount);
+        .recordPayment(widget.customer.docId, amount, method: _method);
     if (!mounted) return;
     if (updated != null) Navigator.of(context).pop();
   }
@@ -686,10 +980,11 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,),
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: context.shopColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.all(24),
@@ -705,31 +1000,33 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 18),
                   decoration: BoxDecoration(
-                    color: Colors.grey[300],
+                    color: context.shopColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               Text(
                 l.isBn ? 'পেমেন্ট রেকর্ড করুন' : 'Record Payment',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: context.shopColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 widget.customer.name,
-                style: const TextStyle(
-                    fontSize: 15, color: AppColors.textSecondary,),
+                style: TextStyle(
+                  fontSize: 15,
+                  color: context.shopColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 '${l.isBn ? 'বর্তমান বাকি' : 'Current balance'}: '
                 '${l.formatAmount(widget.customer.totalDue)}',
-                style: const TextStyle(
-                  color: AppColors.riskMedium,
+                style: TextStyle(
+                  color: context.shopColors.riskMedium,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 ),
@@ -741,16 +1038,16 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
+                  const LocalizedDigitInputFormatter(),
                   FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d{0,2}'),),
+                    RegExp(r'^\d*\.?\d{0,2}'),
+                  ),
                 ],
                 decoration: InputDecoration(
-                  labelText:
-                      l.isBn ? 'পেমেন্টের পরিমাণ *' : 'Payment Amount *',
+                  labelText: l.isBn ? 'পেমেন্টের পরিমাণ *' : 'Payment Amount *',
                   prefixText: '৳ ',
                   border: const OutlineInputBorder(),
-                  prefixIcon:
-                      const Icon(Icons.payments_outlined),
+                  prefixIcon: const Icon(Icons.payments_outlined),
                 ),
                 validator: (v) {
                   final n = double.tryParse(v ?? '');
@@ -767,22 +1064,46 @@ class _RecordPaymentSheetState extends ConsumerState<_RecordPaymentSheet> {
                   return null;
                 },
               ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _method,
+                decoration: InputDecoration(
+                    labelText: l.isBn ? 'পেমেন্ট মাধ্যম' : 'Payment method',
+                    border: const OutlineInputBorder()),
+                items: [
+                  DropdownMenuItem(
+                      value: 'cash', child: Text(l.isBn ? 'নগদ' : 'Cash')),
+                  const DropdownMenuItem(value: 'bkash', child: Text('bKash')),
+                  const DropdownMenuItem(value: 'nagad', child: Text('Nagad')),
+                  DropdownMenuItem(
+                      value: 'bank', child: Text(l.isBn ? 'ব্যাংক' : 'Bank')),
+                ],
+                onChanged: state.isSubmitting
+                    ? null
+                    : (v) {
+                        if (v != null) setState(() => _method = v);
+                      },
+              ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.success,
+                    backgroundColor: context.shopColors.success,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   onPressed: state.isSubmitting ? null : _submit,
                   child: state.isSubmitting
-                      ? const SizedBox.square(
+                      ? SizedBox.square(
                           dimension: 22,
                           child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2.5,),)
+                            color: context.shopColors.textOnPrimary,
+                            strokeWidth: 2.5,
+                          ),
+                        )
                       : Text(
                           l.isBn ? 'পেমেন্ট সংরক্ষণ করুন' : 'Save Payment',
                           style: const TextStyle(fontSize: 16),

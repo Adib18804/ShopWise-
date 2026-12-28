@@ -29,9 +29,19 @@ class CustomerRepository {
   // ---------------------------------------------------------------------------
 
   /// Real-time stream, sorted by name.
-  Stream<List<CustomerModel>> customersStream() => _col.orderBy('name').snapshots().map(
-          (snap) => snap.docs.map(CustomerModel.fromFirestore).toList(),
-        );
+  Stream<List<CustomerModel>> customersStream() =>
+      _col.orderBy('name').snapshots().map(
+            (snap) => snap.docs.map(CustomerModel.fromFirestore).toList(),
+          );
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> paymentHistoryStream(
+    String customerId,
+  ) =>
+      _col
+          .doc(customerId)
+          .collection('payments')
+          .orderBy('recorded_at', descending: true)
+          .snapshots();
 
   Future<List<CustomerModel>> fetchAll() async {
     try {
@@ -84,7 +94,8 @@ class CustomerRepository {
     }
   }
 
-  Future<CustomerModel> update(String docId, {String? name, String? phone}) async {
+  Future<CustomerModel> update(String docId,
+      {String? name, String? phone}) async {
     try {
       final data = <String, dynamic>{
         'updated_at': Timestamp.fromDate(DateTime.now().toUtc()),
@@ -136,24 +147,37 @@ class CustomerRepository {
 
   /// Records a cash payment from the customer, reducing their `total_due`.
   /// Clamps the result at zero — you can't pay more than you owe.
-  Future<CustomerModel> recordPayment(String docId, double payment) async {
-    if (payment <= 0) throw ApiException(message: 'পেমেন্টের পরিমাণ শূন্যের বেশি হতে হবে');
+  Future<CustomerModel> recordPayment(String docId, double payment,
+      {String method = 'cash'}) async {
+    if (payment <= 0)
+      throw ApiException(message: 'পেমেন্টের পরিমাণ শূন্যের বেশি হতে হবে');
     try {
       await _firestore.runTransaction((tx) async {
         final ref = _col.doc(docId);
         final snap = await tx.get(ref);
         if (!snap.exists) throw ApiException(message: 'গ্রাহক পাওয়া যায়নি');
-        final currentDue =
-            (snap.data()!['total_due'] as num?)?.toDouble() ?? 0;
+        final currentDue = (snap.data()!['total_due'] as num?)?.toDouble() ?? 0;
+        if (payment > currentDue + 0.005) {
+          throw ApiException(message: 'পেমেন্টের পরিমাণ বাকি টাকার চেয়ে বেশি');
+        }
         final newDue = (currentDue - payment).clamp(0.0, double.infinity);
+        final paidAt = DateTime.now().toUtc();
         tx.set(
           ref,
           {
             'total_due': newDue,
-            'updated_at': Timestamp.fromDate(DateTime.now().toUtc()),
+            'updated_at': Timestamp.fromDate(paidAt),
+            'last_payment_at': Timestamp.fromDate(paidAt),
           },
           SetOptions(merge: true),
         );
+        tx.set(ref.collection('payments').doc(), {
+          'amount': payment,
+          'payment_method': method,
+          'recorded_at': Timestamp.fromDate(paidAt),
+          'due_before': currentDue,
+          'due_after': newDue,
+        });
       });
       final doc = await _col.doc(docId).get();
       return CustomerModel.fromFirestore(doc);

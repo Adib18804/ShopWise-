@@ -31,12 +31,15 @@ class CategoryService {
       var snap = await _ref.get();
       if (snap.docs.isEmpty) {
         final now = DateTime.now().toUtc();
-        await _ref.doc('default').set({
-          'name': 'সাধারণ',
-          'description': 'ডিফল্ট ক্যাটাগরি',
-          'created_at': Timestamp.fromDate(now),
-          'updated_at': Timestamp.fromDate(now),
-        }, SetOptions(merge: true),);
+        await _ref.doc('default').set(
+          {
+            'name': 'সাধারণ',
+            'description': 'ডিফল্ট ক্যাটাগরি',
+            'created_at': Timestamp.fromDate(now),
+            'updated_at': Timestamp.fromDate(now),
+          },
+          SetOptions(merge: true),
+        );
         snap = await _ref.get();
       }
       return snap.docs
@@ -134,7 +137,8 @@ class CategoryService {
 
   ApiException _mapError(Object error) {
     if (error is FirebaseException) {
-      return ApiException(message: error.message ?? 'ক্যাটাগরি তথ্য লোড করা যায়নি');
+      return ApiException(
+          message: error.message ?? 'ক্যাটাগরি তথ্য লোড করা যায়নি');
     }
     return ApiException(message: 'ক্যাটাগরি তথ্য লোড করা যায়নি');
   }

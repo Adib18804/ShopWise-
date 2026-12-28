@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/network/api_exception.dart';
@@ -9,7 +10,6 @@ import 'auth_provider.dart';
 
 /// State for the Smart Assistant summary.
 class InsightsState {
-
   const InsightsState({this.isLoading = false, this.summary, this.error});
   final bool isLoading;
   final SmartSummary? summary;
@@ -61,7 +61,11 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
           await _fetchRecentInvoices(shopId, const Duration(days: 30));
       final summary = _compute(products, batches, invoices);
       state = InsightsState(summary: summary);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Dashboard insights load failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       state = InsightsState(
         summary: state.summary,
         error: _errorMessage(error),
@@ -140,7 +144,7 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
     var todayItemsSold = 0;
     // Profit: sum(selling_price × qty) – sum(purchase_price × qty) for today.
     double todayRevenue = 0; // = gross sales (same as todaySalesAmount)
-    double todayCOGS = 0;    // cost of goods sold today (from invoice items)
+    double todayCOGS = 0; // cost of goods sold today (from invoice items)
 
     // Average purchase price per product (weighted across all active batches).
     final avgPurchasePriceByProduct = <int, double>{};
@@ -148,7 +152,7 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
       final totalQtyByProduct = <int, double>{};
       final totalCostByProduct = <int, double>{};
       for (final b in batches) {
-        if (b.quantity <= 0) continue;
+        if (!b.isActive || b.quantity <= 0) continue;
         totalQtyByProduct[b.productId] =
             (totalQtyByProduct[b.productId] ?? 0) + b.quantity;
         totalCostByProduct[b.productId] =
@@ -197,9 +201,10 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
     // Cost value of stock on hand per product (from batches) + total.
     final batchValueByProduct = <int, double>{};
     for (final b in batches) {
-      if (b.quantity <= 0) continue;
+      if (!b.isActive || b.quantity <= 0) continue;
       batchValueByProduct[b.productId] =
-          (batchValueByProduct[b.productId] ?? 0) + b.quantity * b.purchasePrice;
+          (batchValueByProduct[b.productId] ?? 0) +
+              b.quantity * b.purchasePrice;
     }
     final totalStockValue =
         batchValueByProduct.values.fold<double>(0, (a, b) => a + b);
@@ -208,39 +213,60 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
     final stockOutAlerts = <StockOutAlert>[];
     for (final p in products) {
       if (!p.isActive) continue;
-      final stock = p.totalStock;
+      final stock = p.availableStock;
       final avgDaily = (sales7[p.id] ?? 0) / 7;
 
+      final belowMinimum = p.minimumStock > 0 && stock <= p.minimumStock;
       if (stock <= 0) {
-        stockOutAlerts.add(StockOutAlert(
-          productId: p.docId ?? '',
-          productName: p.name,
-          unit: p.unit,
-          currentStock: stock,
-          avgDailySales: avgDaily,
-          daysRemaining: 0,
-          suggestedRestock: _suggestRestock(p, avgDaily),
-          severity: StockOutSeverity.outOfStock,
-        ),);
-        continue;
-      }
-
-      if (avgDaily > 0) {
-        final days = stock / avgDaily;
-        if (days < 5) {
-          stockOutAlerts.add(StockOutAlert(
+        stockOutAlerts.add(
+          StockOutAlert(
             productId: p.docId ?? '',
             productName: p.name,
             unit: p.unit,
             currentStock: stock,
             avgDailySales: avgDaily,
-            daysRemaining: days.round().clamp(0, 999),
+            daysRemaining: 0,
             suggestedRestock: _suggestRestock(p, avgDaily),
-            severity: days < 2
-                ? StockOutSeverity.critical
-                : StockOutSeverity.warning,
-          ),);
+            severity: StockOutSeverity.outOfStock,
+            isBelowMinimum: belowMinimum,
+          ),
+        );
+        continue;
+      }
+
+      if (avgDaily > 0) {
+        final days = stock / avgDaily;
+        if (days < 5 || belowMinimum) {
+          stockOutAlerts.add(
+            StockOutAlert(
+              productId: p.docId ?? '',
+              productName: p.name,
+              unit: p.unit,
+              currentStock: stock,
+              avgDailySales: avgDaily,
+              daysRemaining: days.round().clamp(0, 999),
+              suggestedRestock: _suggestRestock(p, avgDaily),
+              isBelowMinimum: belowMinimum,
+              severity: days < 2
+                  ? StockOutSeverity.critical
+                  : StockOutSeverity.warning,
+            ),
+          );
         }
+      } else if (belowMinimum) {
+        stockOutAlerts.add(
+          StockOutAlert(
+            productId: p.docId ?? '',
+            productName: p.name,
+            unit: p.unit,
+            currentStock: stock,
+            avgDailySales: 0,
+            daysRemaining: 0,
+            suggestedRestock: _suggestRestock(p, 0),
+            severity: StockOutSeverity.warning,
+            isBelowMinimum: true,
+          ),
+        );
       }
     }
     stockOutAlerts.sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
@@ -255,7 +281,7 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
     var expiredCount = 0;
 
     for (final b in batches) {
-      if (b.expiryDate == null || b.quantity <= 0) continue;
+      if (!b.isActive || b.expiryDate == null || b.quantity <= 0) continue;
       final days = b.calculatedDaysUntilExpiry ?? 0;
       if (days > 30) continue; // far from expiry, not an alert
 
@@ -269,17 +295,19 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
                   ? ExpirySeverity.warning
                   : ExpirySeverity.notice;
 
-      expiryAlerts.add(ExpiryAlert(
-        batchId: b.docId ?? '',
-        productId: product?.docId ?? '',
-        productName: product?.name ?? 'Unknown',
-        batchNumber: b.batchNumber,
-        daysUntilExpiry: days,
-        quantity: b.quantity,
-        purchasePrice: b.purchasePrice,
-        valueAtRisk: valueAtRisk,
-        severity: severity,
-      ),);
+      expiryAlerts.add(
+        ExpiryAlert(
+          batchId: b.docId ?? '',
+          productId: product?.docId ?? '',
+          productName: product?.name ?? 'Unknown',
+          batchNumber: b.batchNumber,
+          daysUntilExpiry: days,
+          quantity: b.quantity,
+          purchasePrice: b.purchasePrice,
+          valueAtRisk: valueAtRisk,
+          severity: severity,
+        ),
+      );
 
       if (days < 0) {
         expiredCount++;
@@ -308,15 +336,17 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
       if (ageDays < 30) continue;
       if (soldInLast30.contains(p.id)) continue;
 
-      deadStockAlerts.add(DeadStockAlert(
-        productId: p.docId ?? '',
-        productName: p.name,
-        unit: p.unit,
-        stockQuantity: p.totalStock,
-        stockValue: batchValueByProduct[p.id] ??
-            p.totalStock * p.defaultPurchasePrice,
-        lastSaleDate: lastSaleDate[p.id],
-      ),);
+      deadStockAlerts.add(
+        DeadStockAlert(
+          productId: p.docId ?? '',
+          productName: p.name,
+          unit: p.unit,
+          stockQuantity: p.totalStock,
+          stockValue: batchValueByProduct[p.id] ??
+              p.totalStock * p.defaultPurchasePrice,
+          lastSaleDate: lastSaleDate[p.id],
+        ),
+      );
     }
     deadStockAlerts.sort((a, b) => b.stockValue.compareTo(a.stockValue));
 
@@ -345,10 +375,11 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
   double _suggestRestock(ProductModel p, double avgDaily) {
     if (avgDaily > 0) {
       final target = p.targetStockDays * avgDaily;
-      final suggested = target - p.totalStock;
+      final suggested = target - p.availableStock;
       return suggested < 0 ? 0 : suggested;
     }
-    return p.minimumStock > 0 ? p.minimumStock : 0;
+    final target = p.minimumStock > 0 ? p.minimumStock : 0;
+    return (target - p.availableStock).clamp(0.0, double.infinity).toDouble();
   }
 
   String _errorMessage(Object error) {
@@ -369,8 +400,8 @@ class InsightsNotifier extends StateNotifier<InsightsState> {
   }
 }
 
-final insightsProvider =
-    StateNotifierProvider<InsightsNotifier, InsightsState>(InsightsNotifier.new);
+final insightsProvider = StateNotifierProvider<InsightsNotifier, InsightsState>(
+    InsightsNotifier.new);
 
 // ---------------------------------------------------------------------------
 // Lightweight invoice read helpers (kept local until the sales engine in STEP 4
@@ -378,14 +409,14 @@ final insightsProvider =
 // ---------------------------------------------------------------------------
 
 class _InvoiceRead {
-
   _InvoiceRead({
     required this.createdAt,
     required this.totalAmount,
     required this.items,
   });
 
-  factory _InvoiceRead.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  factory _InvoiceRead.fromDoc(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
     final createdAt = _toDateTime(data['created_at']);
     final totalAmount = _toDouble(data['total_amount']);
@@ -395,10 +426,12 @@ class _InvoiceRead {
       for (final raw in rawItems) {
         if (raw is! Map) continue;
         final map = Map<String, dynamic>.from(raw);
-        items.add(_InvoiceItemRead(
-          productId: map['product_id']?.toString() ?? '',
-          quantity: _toDouble(map['quantity']),
-        ),);
+        items.add(
+          _InvoiceItemRead(
+            productId: map['product_id']?.toString() ?? '',
+            quantity: _toDouble(map['quantity']),
+          ),
+        );
       }
     }
     return _InvoiceRead(
@@ -427,7 +460,6 @@ class _InvoiceRead {
 }
 
 class _InvoiceItemRead {
-
   const _InvoiceItemRead({required this.productId, required this.quantity});
   final String productId;
   final double quantity;

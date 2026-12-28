@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/layout/main_shell.dart';
 import '../../shop/screens/shop_setup_screen.dart';
 import '../widgets/auth_button.dart';
 import '../widgets/auth_text_field.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 /// Login screen
@@ -64,8 +65,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final destination = (user?.hasShop ?? false) && user?.shopType != null
         ? const ShopWiseShell()
         : const ShopSetupScreen();
-    Navigator.of(context).pushReplacement(
+    // A successful sign-in must remove Welcome/Login from the back stack.
+    // Otherwise Android back returns to the signed-out welcome/login flow.
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => destination),
+      (route) => false,
     );
   }
 
@@ -75,7 +79,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(error ?? 'লগইন করা যায়নি। আবার চেষ্টা করুন।'),
-        backgroundColor: AppColors.error,
+        backgroundColor: context.shopColors.error,
       ),
     );
   }
@@ -85,12 +89,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: Icon(Icons.arrow_back, color: context.shopColors.textPrimary),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -103,24 +107,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Title
-                const Text(
+                Text(
                   'স্বাগতম!',
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: context.shopColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'আপনার অ্যাকাউন্টে লগইন করুন',
                   style: TextStyle(
                     fontSize: 16,
-                    color: Colors.black54,
+                    color: context.shopColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 40),
-                
+
                 // Email/Phone field
                 AuthTextField(
                   controller: _identifierController,
@@ -137,7 +141,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Password field
                 AuthTextField(
                   controller: _passwordController,
@@ -147,7 +151,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                     ),
                     onPressed: () {
                       setState(() {
@@ -164,7 +170,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Forgot password
                 Align(
                   alignment: Alignment.centerRight,
@@ -172,24 +178,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: authState.isLoading
                         ? null
                         : () {
-                            // TODO: Navigate to forgot password screen
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('পাসওয়ার্ড রিসেট শীঘ্রই আসছে'),
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const ForgotPasswordScreen(),
                               ),
                             );
                           },
-                    child: const Text(
+                    child: Text(
                       'পাসওয়ার্ড ভুলে গেছেন?',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: context.shopColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Login button
                 AuthButton(
                   text: 'লগইন করুন',
@@ -203,16 +208,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   width: double.infinity,
                   height: 52,
                   child: OutlinedButton.icon(
-                    onPressed:
-                        authState.isLoading ? null : _handleGoogleLogin,
+                    onPressed: authState.isLoading ? null : _handleGoogleLogin,
                     icon: const Icon(Icons.g_mobiledata, size: 30),
                     label: const Text(
                       'Google দিয়ে লগইন করুন',
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.black87,
-                      side: const BorderSide(color: Color(0xFFDADCE0)),
+                      foregroundColor: context.shopColors.textPrimary,
+                      side: BorderSide(color: context.shopColors.border),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -220,14 +224,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Register link
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       'নতুন ব্যবহারকারী? ',
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: context.shopColors.textSecondary),
                     ),
                     TextButton(
                       onPressed: authState.isLoading
@@ -239,10 +243,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               );
                             },
-                      child: const Text(
+                      child: Text(
                         'নিবন্ধন করুন',
                         style: TextStyle(
-                          color: AppColors.primary,
+                          color: context.shopColors.primary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

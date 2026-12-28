@@ -19,7 +19,6 @@ enum ShopType {
 
 /// Shop model
 class ShopModel {
-
   ShopModel({
     required this.id,
     required this.ownerId,
@@ -27,20 +26,22 @@ class ShopModel {
     required this.address,
     required this.phone,
     required this.currency,
-    required this.createdAt, required this.updatedAt, this.shopType = ShopType.general,
+    required this.createdAt,
+    required this.updatedAt,
+    this.shopType = ShopType.general,
   });
 
   factory ShopModel.fromJson(Map<String, dynamic> json) => ShopModel(
-      id: json['id'] as int,
-      ownerId: json['owner_id'] as int,
-      shopName: json['shop_name'] as String,
-      address: json['address'] as String,
-      phone: json['phone'] as String,
-      currency: json['currency'] as String,
-      shopType: ShopType.fromValue(json['shop_type']),
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
-    );
+        id: json['id'] as int,
+        ownerId: json['owner_id'] as int,
+        shopName: json['shop_name'] as String,
+        address: json['address'] as String,
+        phone: json['phone'] as String,
+        currency: json['currency'] as String,
+        shopType: ShopType.fromValue(json['shop_type']),
+        createdAt: DateTime.parse(json['created_at'] as String),
+        updatedAt: DateTime.parse(json['updated_at'] as String),
+      );
   final int id;
   final int ownerId;
   final String shopName;
@@ -52,16 +53,16 @@ class ShopModel {
   final DateTime updatedAt;
 
   Map<String, dynamic> toJson() => {
-      'id': id,
-      'owner_id': ownerId,
-      'shop_name': shopName,
-      'address': address,
-      'phone': phone,
-      'currency': currency,
-      'shop_type': shopType.value,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-    };
+        'id': id,
+        'owner_id': ownerId,
+        'shop_name': shopName,
+        'address': address,
+        'phone': phone,
+        'currency': currency,
+        'shop_type': shopType.value,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
+      };
 
   ShopModel copyWith({
     int? id,
@@ -73,15 +74,16 @@ class ShopModel {
     ShopType? shopType,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) => ShopModel(
-      id: id ?? this.id,
-      ownerId: ownerId ?? this.ownerId,
-      shopName: shopName ?? this.shopName,
-      address: address ?? this.address,
-      phone: phone ?? this.phone,
-      currency: currency ?? this.currency,
-      shopType: shopType ?? this.shopType,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-    );
+  }) =>
+      ShopModel(
+        id: id ?? this.id,
+        ownerId: ownerId ?? this.ownerId,
+        shopName: shopName ?? this.shopName,
+        address: address ?? this.address,
+        phone: phone ?? this.phone,
+        currency: currency ?? this.currency,
+        shopType: shopType ?? this.shopType,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
 }

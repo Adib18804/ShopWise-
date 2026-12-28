@@ -1,6 +1,5 @@
 /// Custom exceptions for API errors
 class ApiException implements Exception {
-
   ApiException({
     required this.message,
     this.statusCode,
@@ -38,7 +37,6 @@ class ServerException extends ApiException {
 }
 
 class ValidationException extends ApiException {
-
   ValidationException({
     super.message = 'Validation failed',
     this.errors,
@@ -47,16 +45,16 @@ class ValidationException extends ApiException {
 }
 
 class ValidationError {
-
   ValidationError({
     required this.field,
     required this.message,
   });
 
-  factory ValidationError.fromJson(Map<String, dynamic> json) => ValidationError(
-      field: json['field'] as String? ?? '',
-      message: json['message'] as String? ?? '',
-    );
+  factory ValidationError.fromJson(Map<String, dynamic> json) =>
+      ValidationError(
+        field: json['field'] as String? ?? '',
+        message: json['message'] as String? ?? '',
+      );
   final String field;
   final String message;
 }

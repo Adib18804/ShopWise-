@@ -1,10 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class BatchModel {
-
   const BatchModel({
     required this.id,
-    required this.productId, required this.purchaseDate, required this.quantity, required this.purchasePrice, required this.createdAt, required this.updatedAt, this.docId,
+    required this.productId,
+    required this.purchaseDate,
+    required this.quantity,
+    required this.purchasePrice,
+    required this.createdAt,
+    required this.updatedAt,
+    this.docId,
     this.batchNumber,
     this.expiryDate,
     this.productName,
@@ -33,7 +38,8 @@ class BatchModel {
         status: json['status'] as String?,
         daysUntilExpiry: (json['days_until_expiry'] as num?)?.toInt(),
         isActive: json['is_active'] == null ||
-            json['is_active'] == true || json['is_active'] == 1,
+            json['is_active'] == true ||
+            json['is_active'] == 1,
       );
 
   /// Builds a [BatchModel] from a Firestore document. Dates are stored as
@@ -63,6 +69,7 @@ class BatchModel {
     );
   }
   final int id;
+
   /// The Firestore document id of this batch. Populated by
   /// [BatchModel.fromFirestore]; `null` for legacy API-parsed batches.
   final String? docId;
@@ -98,7 +105,8 @@ class BatchModel {
     } else if (value is DateTime) {
       d = value;
     } else if (value is String) {
-      final parsed = DateTime.tryParse(value.length >= 10 ? value.substring(0, 10) : value);
+      final parsed = DateTime.tryParse(
+          value.length >= 10 ? value.substring(0, 10) : value);
       if (parsed == null) return null;
       d = parsed;
     } else {
@@ -188,7 +196,8 @@ class BatchModel {
         .inDays;
   }
 
-  bool get isExpired => status == 'EXPIRED' ||
+  bool get isExpired =>
+      status == 'EXPIRED' ||
       ((daysUntilExpiry ?? calculatedDaysUntilExpiry ?? 0) < 0);
 
   bool get isExpiringSoon {

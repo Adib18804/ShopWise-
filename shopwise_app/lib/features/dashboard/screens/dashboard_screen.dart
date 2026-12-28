@@ -1,9 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/insight_models.dart';
 import '../../../models/shop_model.dart';
@@ -16,7 +17,9 @@ import '../../../providers/shop_provider.dart';
 import '../../../services/notification_service.dart';
 import '../../customers/screens/customer_list_screen.dart';
 import '../../products/screens/product_form_screen.dart';
+import '../../products/screens/products_screen.dart';
 import '../../sales/screens/create_sale_screen.dart';
+import '../../../repositories/library_issue_repository.dart';
 
 /// Home tab of the ShopWise shell — redesigned with the brand design system.
 ///
@@ -32,18 +35,53 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   @override
   bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(_loadAll);
   }
 
+  bool _loadingAll = false;
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_loadAll());
+    }
+  }
+
   Future<void> _loadAll() async {
+    if (_loadingAll || !mounted) return;
+    _loadingAll = true;
+    try {
+      await _loadAllData();
+    } finally {
+      _loadingAll = false;
+    }
+  }
+
+  Future<void> _loadAllData() async {
     ref.read(customerProvider.notifier).init();
+    if (ref.read(shopTypeProvider) == ShopType.library) {
+      unawaited(
+        LibraryIssueRepository()
+            .syncScheduledReminders()
+            .catchError((Object error) {
+          debugPrint('Could not refresh book return reminders: $error');
+        }),
+      );
+    }
     // Load insights (Smart Assistant data) and reports (7-day chart).
     await Future.wait([
       ref.read(insightsProvider.notifier).load(),
@@ -53,6 +91,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final summary = ref.read(insightsProvider).summary;
     if (summary == null) return;
     final shopType = ref.read(shopTypeProvider);
+    final dailyReport = ref.read(reportsProvider).summary;
+    await NotificationService.instance.syncBusinessReminders(
+      summary,
+      hasDues: ref.read(customerProvider).customers.any((c) => c.hasDue),
+      checkExpiry:
+          shopType != ShopType.stationery && shopType != ShopType.library,
+      todaySales: dailyReport?.totalSalesAmount ?? 0,
+      todayDue: dailyReport?.totalDueAmount ?? 0,
+    );
     debugPrint(
       'Checking notification triggers: shopType=$shopType, '
       'expiryAlerts=${summary.expiryAlerts.length}, '
@@ -91,6 +138,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final summary = insights.summary;
     final pendingDuesCount =
         customers.where((customer) => customer.hasDue).length;
+    final pendingDuesAmount = customers
+        .where((customer) => customer.hasDue)
+        .fold<double>(0, (sum, customer) => sum + customer.totalDue);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -104,7 +154,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           style: DefaultTextStyle.of(context).style,
           overflow: TextOverflow.ellipsis,
           child: Scaffold(
-            backgroundColor: AppColors.background,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             appBar: PreferredSize(
               preferredSize: Size.fromHeight(
                 MediaQuery.paddingOf(context).top + 52,
@@ -116,14 +166,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               ),
             ),
             body: RefreshIndicator(
-              color: AppColors.primary,
+              color: context.shopColors.primary,
               onRefresh: _loadAll,
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(
-                        horizontalPadding, 8, horizontalPadding, 32,),
+                      horizontalPadding,
+                      8,
+                      horizontalPadding,
+                      32,
+                    ),
                     children: [
                       // Error banner
                       if (insights.error != null) ...[
@@ -133,6 +187,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           onRetry: _loadAll,
                         ),
                         const SizedBox(height: 12),
+                      ],
+
+                      // ── 1-Line Business Assistant Card ───────────────────────────
+                      if (summary != null) ...[
+                        _DailyAssistantBanner(
+                          todaySales: reports.summary?.totalSalesAmount ?? 0,
+                          todayDue: reports.summary?.totalDueAmount ?? 0,
+                          lowStockCount: summary.stockOutAlerts.length,
+                          expiryCount: shopType != ShopType.stationery &&
+                                  shopType != ShopType.library
+                              ? summary.expiryAlerts.length
+                              : 0,
+                          l: l,
+                        ),
+                        const SizedBox(height: 10),
                       ],
 
                       // ── Smart summary hero card ──────────────────────────────────
@@ -158,7 +227,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       _SectionHeader(l.quickActions),
                       const SizedBox(height: 12),
                       _QuickActionsRow(
-                          l: l, isLibrary: shopType == ShopType.library,),
+                        l: l,
+                        isLibrary: shopType == ShopType.library,
+                      ),
                       const SizedBox(height: 24),
 
                       // ── Attention needed — alert list ────────────────────────────
@@ -175,7 +246,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           context,
                           l,
                           l.stockOutRisk,
-                          AppColors.riskCritical,
+                          context.shopColors.riskCritical,
                           Icons.error_outline_rounded,
                           _stockOutTiles(summary, l),
                         ),
@@ -183,7 +254,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           context,
                           l,
                           l.expiryRisk,
-                          AppColors.riskHigh,
+                          context.shopColors.riskHigh,
                           Icons.schedule_rounded,
                           _expiryTiles(summary, l),
                         ),
@@ -191,7 +262,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           context,
                           l,
                           l.deadStock,
-                          AppColors.info,
+                          context.shopColors.info,
                           Icons.hourglass_bottom_rounded,
                           _deadStockTiles(summary, l),
                         ),
@@ -200,6 +271,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         const SizedBox(height: 10),
                         _PendingDuesAlert(
                           count: pendingDuesCount,
+                          amount: l.formatAmount(pendingDuesAmount),
                           isBn: l.isBn,
                           isLibrary: shopType == ShopType.library,
                           onTap: () => Navigator.of(context).push(
@@ -262,15 +334,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   List<_SheetAlertItem> _stockOutTiles(SmartSummary? s, AppLocalizations l) =>
       (s?.stockOutAlerts ?? <StockOutAlert>[]).map((a) {
         final color = a.severity == StockOutSeverity.outOfStock
-            ? AppColors.riskCritical
+            ? context.shopColors.riskCritical
             : a.severity == StockOutSeverity.critical
-                ? AppColors.riskHigh
-                : AppColors.riskMedium;
+                ? context.shopColors.riskHigh
+                : context.shopColors.riskMedium;
         return _SheetAlertItem(
           title: a.productName,
           subtitle: a.severity == StockOutSeverity.outOfStock
               ? l.outOfStock
-              : l.runsOutIn(a.daysRemaining),
+              : a.isBelowMinimum
+                  ? l.lowStock
+                  : l.runsOutIn(a.daysRemaining),
           meta: '${l.currentStock}: ${l.formatQty(a.currentStock, a.unit)} · '
               '${l.suggestedRestock}: ~${l.formatQty(a.suggestedRestock, a.unit)}',
           color: color,
@@ -280,10 +354,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   List<_SheetAlertItem> _expiryTiles(SmartSummary? s, AppLocalizations l) =>
       (s?.expiryAlerts ?? <ExpiryAlert>[]).map((a) {
         final color = a.severity == ExpirySeverity.expired
-            ? AppColors.riskCritical
+            ? context.shopColors.riskCritical
             : a.severity == ExpirySeverity.critical
-                ? AppColors.riskHigh
-                : AppColors.riskMedium;
+                ? context.shopColors.riskHigh
+                : context.shopColors.riskMedium;
         return _SheetAlertItem(
           title: a.productName,
           subtitle: a.daysUntilExpiry < 0
@@ -306,7 +380,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   '${l.currentStock}: ${l.formatQty(a.stockQuantity, a.unit)} · '
                   '${l.lastSale}: ${a.lastSaleDate == null ? l.neverSold : l.formatDate(a.lastSaleDate!)}',
               trailing: l.formatAmount(a.stockValue),
-              color: AppColors.info,
+              color: context.shopColors.info,
             ),
           )
           .toList();
@@ -352,7 +426,7 @@ class _DashboardAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final initials = userName.isNotEmpty ? userName[0].toUpperCase() : 'S';
     return Container(
-      color: AppColors.surface,
+      color: Theme.of(context).colorScheme.surface,
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top,
         left: 16,
@@ -365,7 +439,7 @@ class _DashboardAppBar extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: context.shopColors.primary,
               borderRadius: BorderRadius.circular(10),
             ),
             child:
@@ -379,10 +453,10 @@ class _DashboardAppBar extends StatelessWidget {
               children: [
                 Text(
                   shopName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: context.shopColors.textPrimary,
                   ),
                   maxLines: 1,
                   softWrap: true,
@@ -390,9 +464,9 @@ class _DashboardAppBar extends StatelessWidget {
                 ),
                 Text(
                   l.welcome,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.shopColors.textSecondary,
                   ),
                   maxLines: 1,
                   softWrap: true,
@@ -405,11 +479,12 @@ class _DashboardAppBar extends StatelessWidget {
           const SizedBox(width: 4),
           CircleAvatar(
             radius: 18,
-            backgroundColor: AppColors.primaryLight.withValues(alpha: 0.2),
+            backgroundColor:
+                context.shopColors.primaryLight.withValues(alpha: 0.2),
             child: Text(
               initials,
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: context.shopColors.primary,
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
               ),
@@ -438,20 +513,22 @@ class _LangToggle extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: AppColors.surfaceVariant,
+        color: context.shopColors.surfaceVariant,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.shopColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _pill(
+            context,
             lang == AppLanguage.bn,
             'BN',
             () =>
                 ref.read(languageProvider.notifier).setLanguage(AppLanguage.bn),
           ),
           _pill(
+            context,
             lang == AppLanguage.en,
             'EN',
             () =>
@@ -462,14 +539,19 @@ class _LangToggle extends ConsumerWidget {
     );
   }
 
-  Widget _pill(bool active, String label, VoidCallback onTap) =>
+  Widget _pill(
+    BuildContext context,
+    bool active,
+    String label,
+    VoidCallback onTap,
+  ) =>
       GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: active ? AppColors.primary : Colors.transparent,
+            color: active ? context.shopColors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Text(
@@ -477,7 +559,9 @@ class _LangToggle extends ConsumerWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: active ? Colors.white : AppColors.textSecondary,
+              color: active
+                  ? context.shopColors.textOnPrimary
+                  : context.shopColors.textSecondary,
             ),
           ),
         ),
@@ -487,6 +571,71 @@ class _LangToggle extends ConsumerWidget {
 // =============================================================================
 // Smart Summary hero card
 // =============================================================================
+
+class _DailyAssistantBanner extends StatelessWidget {
+  const _DailyAssistantBanner({
+    required this.todaySales,
+    required this.todayDue,
+    required this.lowStockCount,
+    required this.expiryCount,
+    required this.l,
+  });
+
+  final double todaySales;
+  final double todayDue;
+  final int lowStockCount;
+  final int expiryCount;
+  final AppLocalizations l;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = <String>[
+      l.isBn
+          ? 'আজকের বিক্রি ৳${todaySales.toStringAsFixed(0)}'
+          : 'Today ৳${todaySales.toStringAsFixed(0)}',
+      if (todayDue > 0)
+        l.isBn
+            ? 'বাকি ৳${todayDue.toStringAsFixed(0)}'
+            : 'Due ৳${todayDue.toStringAsFixed(0)}',
+      if (lowStockCount > 0)
+        l.isBn ? 'স্টক কম $lowStockCountটি' : '$lowStockCount low stock',
+      if (expiryCount > 0)
+        l.isBn ? 'মেয়াদ ঝুঁকি $expiryCountটি' : '$expiryCount expiring',
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.shopColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: context.shopColors.primary.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.auto_awesome,
+            size: 18,
+            color: context.shopColors.primary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              parts.join(' · '),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: context.shopColors.textPrimary,
+                  ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _SmartSummaryCard extends StatelessWidget {
   const _SmartSummaryCard({
@@ -512,11 +661,11 @@ class _SmartSummaryCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(compact ? 14 : 20),
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: context.shopColors.primary,
         borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.25),
+            color: context.shopColors.primary.withValues(alpha: 0.25),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -577,12 +726,14 @@ class _SmartSummaryCard extends StatelessWidget {
                 _AlertChip(
                   label: l.isBn ? 'মেয়াদ ঝুঁকি' : 'Expiry Risk',
                   count: expiring,
+                  amount: '',
                   loading: isLoading,
                 ),
               if (showExpiry && expiryFirst) const SizedBox(width: 10),
               _AlertChip(
                 label: l.isBn ? 'কম স্টক' : 'Low Stock',
                 count: stockOut,
+                amount: '',
                 loading: isLoading,
               ),
               if (showExpiry && !expiryFirst) ...[
@@ -590,6 +741,7 @@ class _SmartSummaryCard extends StatelessWidget {
                 _AlertChip(
                   label: l.isBn ? 'মেয়াদ ঝুঁকি' : 'Expiry Risk',
                   count: expiring,
+                  amount: '',
                   loading: isLoading,
                 ),
               ],
@@ -612,10 +764,15 @@ class _SmartSummaryCard extends StatelessWidget {
 }
 
 class _AlertChip extends StatelessWidget {
-  const _AlertChip(
-      {required this.label, required this.count, required this.loading,});
+  const _AlertChip({
+    required this.label,
+    required this.count,
+    required this.amount,
+    required this.loading,
+  });
   final String label;
   final int count;
+  final String amount;
   final bool loading;
 
   @override
@@ -628,13 +785,15 @@ class _AlertChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
             const SizedBox(width: 6),
             Text(
               loading ? '...' : count.toString().padLeft(2, '0'),
-              style: const TextStyle(
-                color: AppColors.accent,
+              style: TextStyle(
+                color: context.shopColors.accent,
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
               ),
@@ -670,9 +829,9 @@ class _SalesTrendCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.shopColors.surface,
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: context.shopColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -682,15 +841,15 @@ class _SalesTrendCard extends StatelessWidget {
               children: [
                 Text(
                   l.isBn ? 'গত ৭ দিনের বিক্রি' : '7-Day Sales Trend',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: context.shopColors.textPrimary,
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.show_chart_rounded,
-                  color: AppColors.primary,
+                  color: context.shopColors.primary,
                   size: 18,
                 ),
               ],
@@ -706,8 +865,8 @@ class _SalesTrendCard extends StatelessWidget {
                       ? Center(
                           child: Text(
                             l.isBn ? 'তথ্য নেই' : 'No data yet',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: context.shopColors.textSecondary,
                               fontSize: 12,
                             ),
                           ),
@@ -760,8 +919,8 @@ class _TrendLineChart extends StatelessWidget {
         gridData: FlGridData(
           drawVerticalLine: false,
           horizontalInterval: maxY / 2,
-          getDrawingHorizontalLine: (_) => const FlLine(
-            color: AppColors.border,
+          getDrawingHorizontalLine: (_) => FlLine(
+            color: context.shopColors.border,
             strokeWidth: 1,
           ),
         ),
@@ -791,9 +950,9 @@ class _TrendLineChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
-                      color: AppColors.textSecondary,
+                      color: context.shopColors.textSecondary,
                     ),
                   ),
                 );
@@ -805,12 +964,12 @@ class _TrendLineChart extends StatelessWidget {
           LineChartBarData(
             spots: spots,
             isCurved: true,
-            color: AppColors.primary,
+            color: context.shopColors.primary,
             barWidth: 2.5,
             dotData: FlDotData(
               getDotPainter: (spot, _, __, ___) => FlDotCirclePainter(
                 radius: 3,
-                color: AppColors.primary,
+                color: context.shopColors.primary,
                 strokeWidth: 1.5,
                 strokeColor: Colors.white,
               ),
@@ -819,8 +978,8 @@ class _TrendLineChart extends StatelessWidget {
               show: true,
               gradient: LinearGradient(
                 colors: [
-                  AppColors.primary.withValues(alpha: 0.18),
-                  AppColors.primary.withValues(alpha: 0),
+                  context.shopColors.primary.withValues(alpha: 0.18),
+                  context.shopColors.primary.withValues(alpha: 0),
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -830,7 +989,7 @@ class _TrendLineChart extends StatelessWidget {
         ],
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            tooltipBgColor: AppColors.primary,
+            tooltipBgColor: context.shopColors.primary,
             getTooltipItems: (spots) => spots
                 .map(
                   (s) => LineTooltipItem(
@@ -873,10 +1032,10 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w700,
-          color: AppColors.textPrimary,
+          color: context.shopColors.textPrimary,
         ),
       );
 
@@ -905,25 +1064,31 @@ class _QuickActionsRow extends StatelessWidget {
               label: isLibrary
                   ? (l.isBn ? 'বই ইস্যু' : 'Issue Book')
                   : (l.isBn ? 'বিক্রি করুন' : 'Record Sale'),
-              iconColor: AppColors.primary,
+              iconColor: context.shopColors.primary,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                    builder: (_) => const CreateSaleScreen(),),
+                  builder: (_) => const CreateSaleScreen(),
+                ),
               ),
             ),
             _QuickCard(
               icon: Icons.add_box_rounded,
               label: l.isBn ? 'স্টক যোগ' : 'Add Stock',
-              iconColor: AppColors.accent,
-              onTap: () {},
+              iconColor: context.shopColors.accent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ProductsScreen(),
+                ),
+              ),
             ),
             _QuickCard(
               icon: Icons.inventory_2_rounded,
               label: l.addProduct,
-              iconColor: AppColors.success,
+              iconColor: context.shopColors.success,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                    builder: (_) => const ProductFormScreen(),),
+                  builder: (_) => const ProductFormScreen(),
+                ),
               ),
             ),
           ];
@@ -960,7 +1125,7 @@ class _QuickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
           onTap: onTap,
@@ -969,7 +1134,7 @@ class _QuickCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.shopColors.border),
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Column(
@@ -990,10 +1155,10 @@ class _QuickCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: context.shopColors.textPrimary,
                   ),
                 ),
               ],
@@ -1062,11 +1227,13 @@ class _AttentionList extends StatelessWidget {
         ? null
         : _AlertListItem(
             icon: Icons.error_outline_rounded,
-            accentColor: AppColors.riskCritical,
+            accentColor: context.shopColors.riskCritical,
             title: stockAlert.productName,
             subtitle: stockAlert.severity == StockOutSeverity.outOfStock
                 ? l.outOfStock
-                : l.runsOutIn(stockAlert.daysRemaining),
+                : stockAlert.isBelowMinimum
+                    ? l.lowStock
+                    : l.runsOutIn(stockAlert.daysRemaining),
             count: summary?.stockOutAlerts.length ?? 0,
             onTap: onStockOut,
           );
@@ -1074,8 +1241,9 @@ class _AttentionList extends StatelessWidget {
         ? null
         : _AlertListItem(
             icon: Icons.schedule_rounded,
-            accentColor:
-                expiryFirst ? AppColors.riskCritical : AppColors.riskHigh,
+            accentColor: expiryFirst
+                ? context.shopColors.riskCritical
+                : context.shopColors.riskHigh,
             title: expiryAlert.productName,
             subtitle: expiryAlert.daysUntilExpiry < 0
                 ? l.expired
@@ -1087,7 +1255,7 @@ class _AttentionList extends StatelessWidget {
         ? null
         : _AlertListItem(
             icon: Icons.hourglass_bottom_rounded,
-            accentColor: AppColors.info,
+            accentColor: context.shopColors.info,
             title: deadAlert.productName,
             subtitle: l.noSalesIn30,
             count: summary?.deadStockAlerts.length ?? 0,
@@ -1122,18 +1290,20 @@ class _AttentionList extends StatelessWidget {
 class _PendingDuesAlert extends StatelessWidget {
   const _PendingDuesAlert({
     required this.count,
+    required this.amount,
     required this.isBn,
     required this.isLibrary,
     required this.onTap,
   });
   final int count;
+  final String amount;
   final bool isBn;
   final bool isLibrary;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
           onTap: onTap,
@@ -1142,28 +1312,30 @@ class _PendingDuesAlert extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
               border: Border.all(
-                  color: AppColors.riskMedium.withValues(alpha: 0.45),),
+                color: context.shopColors.riskMedium.withValues(alpha: 0.45),
+              ),
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.account_balance_wallet_outlined,
-                  color: AppColors.riskHigh,
+                  color: context.shopColors.riskHigh,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     isBn
-                        ? '$count জন ${isLibrary ? 'সদস্য' : 'গ্রাহক'}-এর বাকি টাকা রয়েছে'
-                        : 'You have $count ${isLibrary ? 'members' : 'customers'} with pending dues.',
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                        ? '$count জন ${isLibrary ? 'সদস্য' : 'গ্রাহক'}-এর কাছে $amount বাকি আছে — ফলো-আপ করুন'
+                        : '$count ${isLibrary ? 'members' : 'customers'} owe $amount. Follow up on these dues.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                Icon(Icons.chevron_right,
+                    color: context.shopColors.textSecondary),
               ],
             ),
           ),
@@ -1174,6 +1346,7 @@ class _PendingDuesAlert extends StatelessWidget {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(IntProperty('count', count));
+    properties.add(StringProperty('amount', amount));
     properties.add(DiagnosticsProperty<bool>('isBn', isBn));
     properties.add(DiagnosticsProperty<bool>('isLibrary', isLibrary));
     properties.add(ObjectFlagProperty<VoidCallback>.has('onTap', onTap));
@@ -1198,7 +1371,7 @@ class _AlertListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.surface,
+        color: context.shopColors.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
           onTap: onTap,
@@ -1206,7 +1379,7 @@ class _AlertListItem extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: context.shopColors.border),
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
             child: Row(
@@ -1236,10 +1409,10 @@ class _AlertListItem extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: context.shopColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1273,10 +1446,10 @@ class _AlertListItem extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                const Icon(
+                Icon(
                   Icons.chevron_right,
                   size: 18,
-                  color: AppColors.textDisabled,
+                  color: context.shopColors.textDisabled,
                 ),
               ],
             ),
@@ -1304,23 +1477,24 @@ class _NoAlertsCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.08),
+          color: context.shopColors.success.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: Border.all(color: AppColors.success.withValues(alpha: 0.25)),
+          border: Border.all(
+              color: context.shopColors.success.withValues(alpha: 0.25)),
         ),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.check_circle_outline_rounded,
-              color: AppColors.success,
+              color: context.shopColors.success,
               size: 28,
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(
                 l.noAlerts,
-                style: const TextStyle(
-                  color: AppColors.success,
+                style: TextStyle(
+                  color: context.shopColors.success,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
                 ),
@@ -1355,13 +1529,14 @@ class _PLCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = positive ? AppColors.success : AppColors.error;
+    final color =
+        positive ? context.shopColors.success : context.shopColors.error;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.shopColors.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: context.shopColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1373,9 +1548,9 @@ class _PLCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: context.shopColors.textSecondary,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1431,13 +1606,17 @@ class _SmartRecommendationCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFFF8F2), Color(0xFFFFF1E0)],
+            colors: [
+              context.shopColors.surfaceVariant,
+              context.shopColors.surface,
+            ],
           ),
           borderRadius: BorderRadius.circular(AppTheme.radiusXl),
-          border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+          border: Border.all(
+              color: context.shopColors.accent.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1449,22 +1628,22 @@ class _SmartRecommendationCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.15),
+                    color: context.shopColors.accent.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.lightbulb_outline_rounded,
-                    color: AppColors.accent,
+                    color: context.shopColors.accent,
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   l.isBn ? 'স্মার্ট পরামর্শ' : 'Smart Recommendation',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.accentDark,
+                    color: context.shopColors.accentDark,
                   ),
                 ),
                 const Spacer(),
@@ -1474,9 +1653,9 @@ class _SmartRecommendationCard extends StatelessWidget {
                     onTap: () => _showAllRecommendations(context),
                     child: Text(
                       l.isBn ? 'সব দেখুন' : 'See all',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.primary,
+                        color: context.shopColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1489,9 +1668,9 @@ class _SmartRecommendationCard extends StatelessWidget {
               l.isBn
                   ? '${topAlert.productName} এর স্টক কম হতে পারে। সাম্প্রতিক বিক্রির ভিত্তিতে ~$suggestion রিস্টক বিবেচনা করুন।'
                   : '${topAlert.productName} stock may need attention. Based on recent sales, consider restocking ~$suggestion.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppColors.textPrimary,
+                color: context.shopColors.textPrimary,
                 height: 1.5,
               ),
             ),
@@ -1503,33 +1682,34 @@ class _SmartRecommendationCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.06),
+                  color: context.shopColors.primary.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.2),),
+                    color: context.shopColors.primary.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.info_outline_rounded,
                       size: 16,
-                      color: AppColors.primary,
+                      color: context.shopColors.primary,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       l.isBn ? 'কেন দেখছি?' : 'Why am I seeing this?',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.primary,
+                        color: context.shopColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.open_in_new_rounded,
                       size: 13,
-                      color: AppColors.primary,
+                      color: context.shopColors.primary,
                     ),
                   ],
                 ),
@@ -1596,8 +1776,8 @@ class _WhyBottomSheet extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      decoration: BoxDecoration(
+        color: context.shopColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -1610,7 +1790,7 @@ class _WhyBottomSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: context.shopColors.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1624,12 +1804,12 @@ class _WhyBottomSheet extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.12),
+                    color: context.shopColors.accent.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.lightbulb_outline_rounded,
-                    color: AppColors.accent,
+                    color: context.shopColors.accent,
                     size: 22,
                   ),
                 ),
@@ -1640,17 +1820,17 @@ class _WhyBottomSheet extends StatelessWidget {
                     children: [
                       Text(
                         isBn ? 'কেন এই পরামর্শ?' : 'Why this recommendation?',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: context.shopColors.textPrimary,
                         ),
                       ),
                       Text(
                         alert.productName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppColors.textSecondary,
+                          color: context.shopColors.textSecondary,
                         ),
                       ),
                     ],
@@ -1674,10 +1854,11 @@ class _WhyBottomSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.07),
+                      color: context.shopColors.accent.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                       border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.25),
+                        color:
+                            context.shopColors.accent.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
@@ -1686,9 +1867,9 @@ class _WhyBottomSheet extends StatelessWidget {
                               'তাই আপনার স্টক আনুমানিক ${alert.daysRemaining} দিনের মধ্যে শেষ হবে।'
                           : 'In the last 7 days, $soldLast7 ${alert.unit} of ${alert.productName} '
                               'was sold, so your stock may run out in ~${alert.daysRemaining} day(s).',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: AppColors.textPrimary,
+                        color: context.shopColors.textPrimary,
                         height: 1.6,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1701,10 +1882,10 @@ class _WhyBottomSheet extends StatelessWidget {
                     isBn
                         ? 'লজিকটি এভাবে কাজ করে:'
                         : "Here's how the logic works:",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: context.shopColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1749,16 +1930,16 @@ class _WhyBottomSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
+                      color: context.shopColors.surfaceVariant,
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.info_outline,
                           size: 16,
-                          color: AppColors.textSecondary,
+                          color: context.shopColors.textSecondary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1767,9 +1948,9 @@ class _WhyBottomSheet extends StatelessWidget {
                                 ? 'এটি একটি আনুমানিক হিসাব। ShopWise কোনো সিদ্ধান্ত নেয় না — সিদ্ধান্ত সব সময় আপনার।'
                                 : 'This is an estimate based on recent sales. '
                                     'ShopWise never acts automatically — you are always in control.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.textSecondary,
+                              color: context.shopColors.textSecondary,
                               height: 1.5,
                             ),
                           ),
@@ -1808,18 +1989,20 @@ class _LogicStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = highlight ? AppColors.primary : AppColors.textSecondary;
+    final color = highlight
+        ? context.shopColors.primary
+        : context.shopColors.textSecondary;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: highlight
-            ? AppColors.primary.withValues(alpha: 0.05)
-            : AppColors.surface,
+            ? context.shopColors.primary.withValues(alpha: 0.05)
+            : context.shopColors.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(
           color: highlight
-              ? AppColors.primary.withValues(alpha: 0.2)
-              : AppColors.border,
+              ? context.shopColors.primary.withValues(alpha: 0.2)
+              : context.shopColors.border,
         ),
       ),
       child: Row(
@@ -1859,9 +2042,9 @@ class _LogicStep extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.textPrimary,
+                    color: context.shopColors.textPrimary,
                     height: 1.45,
                   ),
                 ),
@@ -1892,9 +2075,10 @@ class _AllRecommendationsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.82,),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
+          maxHeight: MediaQuery.of(context).size.height * 0.82,
+        ),
+        decoration: BoxDecoration(
+          color: context.shopColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -1906,7 +2090,7 @@ class _AllRecommendationsSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: context.shopColors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1915,19 +2099,19 @@ class _AllRecommendationsSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.lightbulb_outline_rounded,
-                    color: AppColors.accent,
+                    color: context.shopColors.accent,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       l.isBn ? 'সব পরামর্শ' : 'All Recommendations',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: context.shopColors.textPrimary,
                       ),
                     ),
                   ),
@@ -1951,7 +2135,7 @@ class _AllRecommendationsSheet extends StatelessWidget {
                       ? l.formatQty(alert.suggestedRestock, alert.unit)
                       : '—';
                   return Material(
-                    color: AppColors.surface,
+                    color: context.shopColors.surface,
                     borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -1968,7 +2152,7 @@ class _AllRecommendationsSheet extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: context.shopColors.border),
                           borderRadius:
                               BorderRadius.circular(AppTheme.radiusMd),
                         ),
@@ -1978,7 +2162,7 @@ class _AllRecommendationsSheet extends StatelessWidget {
                               width: 4,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: AppColors.accent,
+                                color: context.shopColors.accent,
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
@@ -1989,10 +2173,10 @@ class _AllRecommendationsSheet extends StatelessWidget {
                                 children: [
                                   Text(
                                     alert.productName,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
+                                      color: context.shopColors.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
@@ -2002,18 +2186,18 @@ class _AllRecommendationsSheet extends StatelessWidget {
                                             '~$suggestion রিস্টক প্রয়োজন'
                                         : '$soldLast7 ${alert.unit} sold in 7 days · '
                                             '~$suggestion restock needed',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondary,
+                                      color: context.shopColors.textSecondary,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right,
                               size: 18,
-                              color: AppColors.textDisabled,
+                              color: context.shopColors.textDisabled,
                             ),
                           ],
                         ),
@@ -2072,8 +2256,8 @@ class _AlertBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         constraints:
             BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
+        decoration: BoxDecoration(
+          color: context.shopColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -2085,7 +2269,7 @@ class _AlertBottomSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: context.shopColors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -2107,10 +2291,10 @@ class _AlertBottomSheet extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: context.shopColors.textPrimary,
                       ),
                     ),
                   ),
@@ -2144,7 +2328,7 @@ class _AlertBottomSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Text(
                   l.noAlertsHere,
-                  style: const TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: context.shopColors.textSecondary),
                 ),
               )
             else
@@ -2161,7 +2345,8 @@ class _AlertBottomSheet extends StatelessWidget {
                         color: item.color.withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                         border: Border.all(
-                            color: item.color.withValues(alpha: 0.18),),
+                          color: item.color.withValues(alpha: 0.18),
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -2180,10 +2365,10 @@ class _AlertBottomSheet extends StatelessWidget {
                               children: [
                                 Text(
                                   item.title,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
+                                    color: context.shopColors.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -2198,9 +2383,9 @@ class _AlertBottomSheet extends StatelessWidget {
                                 if (item.meta != null)
                                   Text(
                                     item.meta!,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.textSecondary,
+                                      color: context.shopColors.textSecondary,
                                     ),
                                   ),
                               ],
@@ -2254,19 +2439,21 @@ class _ErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.08),
+          color: context.shopColors.error.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+          border: Border.all(
+              color: context.shopColors.error.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 18),
+            Icon(Icons.error_outline,
+                color: context.shopColors.error, size: 18),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(
-                  color: AppColors.error,
+                style: TextStyle(
+                  color: context.shopColors.error,
                   fontSize: 13,
                 ),
               ),
@@ -2274,7 +2461,7 @@ class _ErrorBanner extends StatelessWidget {
             TextButton(
               onPressed: onRetry,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.error,
+                foregroundColor: context.shopColors.error,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: Text(

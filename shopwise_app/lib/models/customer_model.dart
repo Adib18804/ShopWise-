@@ -6,7 +6,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// whenever a sale has `due_amount > 0` and decremented whenever the
 /// shopkeeper records a payment.
 class CustomerModel {
-
   const CustomerModel({
     required this.docId,
     required this.name,
@@ -14,6 +13,8 @@ class CustomerModel {
     required this.totalDue,
     required this.createdAt,
     required this.updatedAt,
+    this.lastPaymentAt,
+    this.creditLimit,
   });
 
   factory CustomerModel.fromFirestore(
@@ -27,8 +28,13 @@ class CustomerModel {
       totalDue: _toDouble(data['total_due']),
       createdAt: _toDateTime(data['created_at']),
       updatedAt: _toDateTime(data['updated_at']),
+      lastPaymentAt: _toNullableDateTime(data['last_payment_at']),
+      creditLimit: data['credit_limit'] == null
+          ? null
+          : _toDouble(data['credit_limit']),
     );
   }
+
   /// Firestore document id.
   final String docId;
   final String name;
@@ -36,6 +42,8 @@ class CustomerModel {
   final double totalDue;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? lastPaymentAt;
+  final double? creditLimit;
 
   Map<String, dynamic> toFirestore() => {
         'name': name,
@@ -43,6 +51,9 @@ class CustomerModel {
         'total_due': totalDue,
         'created_at': Timestamp.fromDate(createdAt),
         'updated_at': Timestamp.fromDate(updatedAt),
+        if (lastPaymentAt != null)
+          'last_payment_at': Timestamp.fromDate(lastPaymentAt!),
+        if (creditLimit != null) 'credit_limit': creditLimit,
       };
 
   CustomerModel copyWith({
@@ -52,6 +63,8 @@ class CustomerModel {
     double? totalDue,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? lastPaymentAt,
+    double? creditLimit,
   }) =>
       CustomerModel(
         docId: docId ?? this.docId,
@@ -60,6 +73,8 @@ class CustomerModel {
         totalDue: totalDue ?? this.totalDue,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        lastPaymentAt: lastPaymentAt ?? this.lastPaymentAt,
+        creditLimit: creditLimit ?? this.creditLimit,
       );
 
   static double _toDouble(dynamic value) {
@@ -74,6 +89,13 @@ class CustomerModel {
     if (value is DateTime) return value;
     if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
     return DateTime.now();
+  }
+
+  static DateTime? _toNullableDateTime(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 
   /// Whether this customer has any outstanding balance.

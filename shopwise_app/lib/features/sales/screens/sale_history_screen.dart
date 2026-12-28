@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/sale_model.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/sale_history_provider.dart';
@@ -29,11 +29,11 @@ class _SaleHistoryScreenState extends ConsumerState<SaleHistoryScreen> {
     final state = ref.watch(saleHistoryProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         title: Text(isBn(l) ? 'বিক্রয় ইতিহাস' : 'Sale History'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -65,11 +65,13 @@ class _SaleHistoryScreenState extends ConsumerState<SaleHistoryScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.receipt_long_outlined, size: 72, color: Colors.grey[400]),
+            Icon(Icons.receipt_long_outlined,
+                size: 72, color: context.shopColors.textDisabled),
             const SizedBox(height: 16),
             Text(
               isBn(l) ? 'কোনো বিক্রয় নেই' : 'No sales yet',
-              style: const TextStyle(fontSize: 18, color: AppColors.textSecondary),
+              style: TextStyle(
+                  fontSize: 18, color: context.shopColors.textSecondary),
             ),
           ],
         ),
@@ -94,7 +96,8 @@ class _SaleHistoryScreenState extends ConsumerState<SaleHistoryScreen> {
     );
   }
 
-  void _showDetail(BuildContext context, SaleModel invoice, AppLocalizations l) {
+  void _showDetail(
+      BuildContext context, SaleModel invoice, AppLocalizations l) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -110,7 +113,6 @@ class _SaleHistoryScreenState extends ConsumerState<SaleHistoryScreen> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _InvoiceCard extends StatelessWidget {
-
   const _InvoiceCard({
     required this.invoice,
     required this.l,
@@ -125,7 +127,7 @@ class _InvoiceCard extends StatelessWidget {
     final hasDue = invoice.dueAmount > 0.005;
     return Card(
       elevation: 3,
-      shadowColor: Colors.black12,
+      shadowColor: context.shopColors.cardShadow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         onTap: onTap,
@@ -140,13 +142,15 @@ class _InvoiceCard extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   color: hasDue
-                      ? AppColors.riskMedium.withValues(alpha: 0.12)
-                      : AppColors.primary.withValues(alpha: 0.1),
+                      ? context.shopColors.riskMedium.withValues(alpha: 0.12)
+                      : context.shopColors.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.receipt_long_rounded,
-                  color: hasDue ? AppColors.riskMedium : AppColors.primary,
+                  color: hasDue
+                      ? context.shopColors.riskMedium
+                      : context.shopColors.primary,
                 ),
               ),
               const SizedBox(width: 14),
@@ -156,32 +160,37 @@ class _InvoiceCard extends StatelessWidget {
                   children: [
                     Text(
                       invoice.invoiceNumber,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
-                        color: AppColors.textPrimary,
+                        color: context.shopColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
                     if (invoice.createdAt != null)
                       Text(
                         l.formatDateTime(invoice.createdAt),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: context.shopColors.textSecondary,
                         ),
                       ),
                     if (invoice.customerName != null) ...[
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          const Icon(Icons.person_outline,
-                              size: 13, color: AppColors.textSecondary,),
+                          Icon(
+                            Icons.person_outline,
+                            size: 13,
+                            color: context.shopColors.textSecondary,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             invoice.customerName!,
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.textSecondary,),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.shopColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -194,25 +203,28 @@ class _InvoiceCard extends StatelessWidget {
                 children: [
                   Text(
                     l.formatAmount(invoice.totalAmount),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
-                      color: AppColors.primary,
+                      color: context.shopColors.primary,
                     ),
                   ),
                   if (hasDue) ...[
                     const SizedBox(height: 3),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2,),
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColors.riskMedium.withValues(alpha: 0.14),
+                        color: context.shopColors.riskMedium
+                            .withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '${l.isBn ? 'বাকি' : 'Due'}: ${l.formatAmount(invoice.dueAmount)}',
-                        style: const TextStyle(
-                          color: AppColors.riskMedium,
+                        style: TextStyle(
+                          color: context.shopColors.riskMedium,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -222,7 +234,8 @@ class _InvoiceCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+              Icon(Icons.chevron_right,
+                  color: context.shopColors.textSecondary),
             ],
           ),
         ),
@@ -243,7 +256,6 @@ class _InvoiceCard extends StatelessWidget {
 
 /// Modal bottom-sheet showing the full detail of a single invoice.
 class _InvoiceDetailSheet extends StatelessWidget {
-
   const _InvoiceDetailSheet({required this.invoice, required this.l});
   final SaleModel invoice;
   final AppLocalizations l;
@@ -255,8 +267,8 @@ class _InvoiceDetailSheet extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.shopColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -268,7 +280,7 @@ class _InvoiceDetailSheet extends StatelessWidget {
             width: 42,
             height: 4,
             decoration: BoxDecoration(
-              color: Colors.grey[300],
+              color: context.shopColors.border,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -283,17 +295,19 @@ class _InvoiceDetailSheet extends StatelessWidget {
                     children: [
                       Text(
                         invoice.invoiceNumber,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          color: context.shopColors.textPrimary,
                         ),
                       ),
                       if (invoice.createdAt != null)
                         Text(
                           l.formatDateTime(invoice.createdAt),
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.textSecondary,),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.shopColors.textSecondary,
+                          ),
                         ),
                     ],
                   ),
@@ -331,10 +345,10 @@ class _InvoiceDetailSheet extends StatelessWidget {
                   // Items
                   Text(
                     l.isBn ? 'পণ্যসমূহ' : 'Items',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: context.shopColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -345,16 +359,16 @@ class _InvoiceDetailSheet extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              item.productName ??
-                                  (l.isBn ? 'পণ্য' : 'Product'),
+                              item.productName ?? (l.isBn ? 'পণ্য' : 'Product'),
                               style: const TextStyle(fontSize: 14),
                             ),
                           ),
                           Text(
                             '${l.formatQty(item.quantity)} × ${l.formatAmount(item.unitPrice)}',
-                            style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.shopColors.textSecondary,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -373,13 +387,14 @@ class _InvoiceDetailSheet extends StatelessWidget {
                   _TotalRow(
                     label: l.isBn ? 'সাবটোটাল' : 'Subtotal',
                     value: l.formatAmount(
-                        invoice.totalAmount + invoice.discount,),
+                      invoice.totalAmount + invoice.discount,
+                    ),
                   ),
                   if (invoice.discount > 0)
                     _TotalRow(
                       label: l.isBn ? 'ছাড়' : 'Discount',
                       value: '- ${l.formatAmount(invoice.discount)}',
-                      valueColor: AppColors.success,
+                      valueColor: context.shopColors.success,
                     ),
                   _TotalRow(
                     label: l.isBn ? 'মোট' : 'Total',
@@ -389,14 +404,14 @@ class _InvoiceDetailSheet extends StatelessWidget {
                   _TotalRow(
                     label: l.isBn ? 'জমা' : 'Paid',
                     value: l.formatAmount(invoice.paidAmount),
-                    valueColor: AppColors.success,
+                    valueColor: context.shopColors.success,
                   ),
                   if (hasDue)
                     _TotalRow(
                       label: l.isBn ? 'বাকি' : 'Due',
                       value: l.formatAmount(invoice.dueAmount),
                       bold: true,
-                      valueColor: AppColors.riskMedium,
+                      valueColor: context.shopColors.riskMedium,
                     ),
                 ],
               ),
@@ -430,7 +445,6 @@ class _InvoiceDetailSheet extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-
   const _Row({required this.icon, required this.label, required this.value});
   final IconData icon;
   final String label;
@@ -439,14 +453,22 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
         children: [
-          Icon(icon, size: 16, color: AppColors.textSecondary),
+          Icon(icon, size: 16, color: context.shopColors.textSecondary),
           const SizedBox(width: 8),
-          Text('$label: ',
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: 13,),),
-          Text(value,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600, fontSize: 13,),),
+          Text(
+            '$label: ',
+            style: TextStyle(
+              color: context.shopColors.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
         ],
       );
 
@@ -460,7 +482,6 @@ class _Row extends StatelessWidget {
 }
 
 class _TotalRow extends StatelessWidget {
-
   const _TotalRow({
     required this.label,
     required this.value,
@@ -483,7 +504,7 @@ class _TotalRow extends StatelessWidget {
               style: TextStyle(
                 fontWeight: bold ? FontWeight.bold : FontWeight.normal,
                 fontSize: bold ? 15 : 14,
-                color: AppColors.textPrimary,
+                color: context.shopColors.textPrimary,
               ),
             ),
             Text(
@@ -491,7 +512,7 @@ class _TotalRow extends StatelessWidget {
               style: TextStyle(
                 fontWeight: bold ? FontWeight.bold : FontWeight.w600,
                 fontSize: bold ? 16 : 14,
-                color: valueColor ?? AppColors.textPrimary,
+                color: valueColor ?? context.shopColors.textPrimary,
               ),
             ),
           ],
@@ -509,7 +530,6 @@ class _TotalRow extends StatelessWidget {
 }
 
 class _ErrorView extends StatelessWidget {
-
   const _ErrorView({required this.message, required this.onRetry});
   final String message;
   final VoidCallback onRetry;
@@ -521,7 +541,8 @@ class _ErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 56, color: AppColors.error),
+              Icon(Icons.error_outline,
+                  size: 56, color: context.shopColors.error),
               const SizedBox(height: 12),
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 16),

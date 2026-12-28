@@ -6,11 +6,11 @@
 library;
 
 enum StockOutSeverity { outOfStock, critical, warning }
+
 enum ExpirySeverity { expired, critical, warning, notice }
 
 /// "Milk may run out in 3 days" style alert.
 class StockOutAlert {
-
   const StockOutAlert({
     required this.productId,
     required this.productName,
@@ -20,6 +20,7 @@ class StockOutAlert {
     required this.daysRemaining,
     required this.suggestedRestock,
     required this.severity,
+    this.isBelowMinimum = false,
   });
   final String productId;
   final String productName;
@@ -29,16 +30,21 @@ class StockOutAlert {
   final int daysRemaining;
   final double suggestedRestock;
   final StockOutSeverity severity;
+  final bool isBelowMinimum;
 }
 
 /// A batch that is expired or expiring soon.
 class ExpiryAlert {
-
   const ExpiryAlert({
     required this.batchId,
     required this.productId,
     required this.productName,
-    required this.daysUntilExpiry, required this.quantity, required this.purchasePrice, required this.valueAtRisk, required this.severity, this.batchNumber,
+    required this.daysUntilExpiry,
+    required this.quantity,
+    required this.purchasePrice,
+    required this.valueAtRisk,
+    required this.severity,
+    this.batchNumber,
   });
   final String batchId;
   final String productId;
@@ -53,7 +59,6 @@ class ExpiryAlert {
 
 /// A product with stock on hand but no sales in the last 30 days.
 class DeadStockAlert {
-
   const DeadStockAlert({
     required this.productId,
     required this.productName,
@@ -72,7 +77,6 @@ class DeadStockAlert {
 
 /// The complete Smart Assistant summary shown on the dashboard.
 class SmartSummary {
-
   const SmartSummary({
     required this.stockOutAlerts,
     required this.expiryAlerts,

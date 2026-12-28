@@ -16,14 +16,15 @@ final isFirebaseAdminProvider = FutureProvider.autoDispose<bool>((ref) async {
   return token.claims?['admin'] == true;
 });
 
-final myFeedbackProvider =
-    StreamProvider.autoDispose<List<FeedbackModel>>((ref) => ref.watch(feedbackRepositoryProvider).myFeedbackStream());
+final myFeedbackProvider = StreamProvider.autoDispose<List<FeedbackModel>>(
+    (ref) => ref.watch(feedbackRepositoryProvider).myFeedbackStream());
 
-final allFeedbackProvider =
-    StreamProvider.autoDispose<List<FeedbackModel>>((ref) => ref.watch(feedbackRepositoryProvider).allFeedbackStream());
+final allFeedbackProvider = StreamProvider.autoDispose<List<FeedbackModel>>(
+    (ref) => ref.watch(feedbackRepositoryProvider).allFeedbackStream());
 
 final feedbackSubmitProvider = StateNotifierProvider.autoDispose<
-    FeedbackSubmitController, AsyncValue<void>>((ref) => FeedbackSubmitController(ref.watch(feedbackRepositoryProvider)));
+        FeedbackSubmitController, AsyncValue<void>>(
+    (ref) => FeedbackSubmitController(ref.watch(feedbackRepositoryProvider)));
 
 class FeedbackSubmitController extends StateNotifier<AsyncValue<void>> {
   FeedbackSubmitController(this._repository) : super(const AsyncData(null));

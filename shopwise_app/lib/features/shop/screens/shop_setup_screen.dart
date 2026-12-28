@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../features/auth/widgets/auth_button.dart';
 import '../../../features/auth/widgets/auth_text_field.dart';
 import '../../../models/shop_model.dart';
@@ -76,7 +76,7 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error ?? 'দোকান তৈরি করতে ব্যর্থ'),
-          backgroundColor: AppColors.error,
+          backgroundColor: context.shopColors.error,
         ),
       );
     }
@@ -88,10 +88,10 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
     final isBn = ref.watch(appLocalizationsProvider).isBn;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         title: const Text('দোকান সেটআপ'),
         elevation: 0,
       ),
@@ -104,39 +104,44 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Welcome message
-                const Text(
+                Text(
                   'আপনার দোকানের তথ্য দিন',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: context.shopColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'এই তথ্য আপনার দোকান পরিচালনায় সাহায্য করবে',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.black54,
+                    color: context.shopColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 32),
 
                 Text(
-                  isBn ? 'আপনার ব্যবসার ধরন নির্বাচন করুন *' : 'Select your business type *',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  isBn
+                      ? 'আপনার ব্যবসার ধরন নির্বাচন করুন *'
+                      : 'Select your business type *',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 10),
-                ...ShopType.values.map((type) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _ShopTypeOption(
-                        type: type,
-                        selected: _selectedShopType == type,
-                        enabled: !shopState.isLoading,
-                        isBn: isBn,
-                        onTap: () => setState(() => _selectedShopType = type),
-                      ),
-                    ),),
+                ...ShopType.values.map(
+                  (type) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _ShopTypeOption(
+                      type: type,
+                      selected: _selectedShopType == type,
+                      enabled: !shopState.isLoading,
+                      isBn: isBn,
+                      onTap: () => setState(() => _selectedShopType = type),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 20),
 
                 // Shop name field
@@ -204,21 +209,21 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'মুদ্রা *',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: context.shopColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
-                        color: Colors.grey[50],
+                        color: context.shopColors.surfaceVariant,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey[300]!),
+                        border: Border.all(color: context.shopColors.border),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
@@ -277,14 +282,14 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: context.shopColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.info_outline,
-                        color: AppColors.primary,
+                        color: context.shopColors.primary,
                       ),
                       SizedBox(width: 12),
                       Expanded(
@@ -292,7 +297,7 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
                           'আপনি পরে এই তথ্য পরিবর্তন করতে পারবেন',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.primary,
+                            color: context.shopColors.primary,
                           ),
                         ),
                       ),
@@ -317,7 +322,6 @@ class _ShopSetupScreenState extends ConsumerState<ShopSetupScreen> {
 }
 
 class _ShopTypeOption extends StatelessWidget {
-
   const _ShopTypeOption({
     required this.type,
     required this.selected,
@@ -334,14 +338,40 @@ class _ShopTypeOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bn, en, icon, detailBn, detailEn) = switch (type) {
-      ShopType.general => ('জেনারেল স্টোর', 'General Store', Icons.storefront, 'মুদি ও দৈনন্দিন পণ্য', 'Groceries and daily essentials'),
-      ShopType.pharmacy => ('ফার্মেসি', 'Pharmacy', Icons.local_pharmacy, 'ওষুধ, ব্যাচ ও মেয়াদ ট্র্যাকিং', 'Medicine, batch and expiry tracking'),
-      ShopType.stationery => ('স্টেশনারি', 'Stationery', Icons.edit_note, 'খাতা, কলম ও অফিস সামগ্রী', 'Books, pens and office supplies'),
-      ShopType.library => ('লাইব্রেরি', 'Library', Icons.local_library, 'বই ইস্যু ও ফেরত ব্যবস্থাপনা', 'Book issue and return tracking'),
+      ShopType.general => (
+          'জেনারেল স্টোর',
+          'General Store',
+          Icons.storefront,
+          'মুদি ও দৈনন্দিন পণ্য',
+          'Groceries and daily essentials'
+        ),
+      ShopType.pharmacy => (
+          'ফার্মেসি',
+          'Pharmacy',
+          Icons.local_pharmacy,
+          'ওষুধ, ব্যাচ ও মেয়াদ ট্র্যাকিং',
+          'Medicine, batch and expiry tracking'
+        ),
+      ShopType.stationery => (
+          'স্টেশনারি',
+          'Stationery',
+          Icons.edit_note,
+          'খাতা, কলম ও অফিস সামগ্রী',
+          'Books, pens and office supplies'
+        ),
+      ShopType.library => (
+          'লাইব্রেরি',
+          'Library',
+          Icons.local_library,
+          'বই ইস্যু ও ফেরত ব্যবস্থাপনা',
+          'Book issue and return tracking'
+        ),
     };
 
     return Material(
-      color: selected ? AppColors.primary.withValues(alpha: 0.08) : Colors.white,
+      color: selected
+          ? context.shopColors.primary.withValues(alpha: 0.08)
+          : context.shopColors.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: enabled ? onTap : null,
@@ -351,24 +381,38 @@ class _ShopTypeOption extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? AppColors.primary : Colors.grey.shade300,
+              color: selected
+                  ? context.shopColors.primary
+                  : context.shopColors.border,
               width: selected ? 1.7 : 1,
             ),
           ),
-          child: Row(children: [
-            Icon(icon, color: AppColors.primary, size: 25),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(isBn ? bn : en, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 3),
-                Text(isBn ? detailBn : detailEn,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),),
-              ],),
-            ),
-            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                color: selected ? AppColors.primary : Colors.grey,),
-          ],),
+          child: Row(
+            children: [
+              Icon(icon, color: context.shopColors.primary, size: 25),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(isBn ? bn : en,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Text(
+                      isBn ? detailBn : detailEn,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: context.shopColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: selected ? context.shopColors.primary : Colors.grey,
+              ),
+            ],
+          ),
         ),
       ),
     );

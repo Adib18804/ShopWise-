@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/shop_model.dart';
 import '../../../models/user_model.dart';
 import '../../../providers/auth_provider.dart';
@@ -25,11 +25,11 @@ class ProfileScreen extends ConsumerWidget {
     final shop = shopState.shop;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.shopColors.background,
       appBar: AppBar(
         title: Text(l.isBn ? 'প্রোফাইল' : 'Profile'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.shopColors.primary,
+        foregroundColor: context.shopColors.textOnPrimary,
         actions: [
           IconButton(
             tooltip: l.isBn ? 'তথ্য রিফ্রেশ করুন' : 'Refresh profile',
@@ -110,8 +110,8 @@ class ProfileScreen extends ConsumerWidget {
                                     l.isBn
                                         ? 'দোকানের তথ্য পাওয়া যায়নি। নিচে টেনে রিফ্রেশ করুন।'
                                         : 'Shop details are unavailable. Pull down to refresh.',
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
+                                    style: TextStyle(
+                                      color: context.shopColors.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -144,7 +144,7 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: 10),
                         Text(
                           shopState.error!,
-                          style: const TextStyle(color: AppColors.error),
+                          style: TextStyle(color: context.shopColors.error),
                         ),
                       ],
                       const SizedBox(height: 16),
@@ -187,11 +187,11 @@ class _ProfileHeader extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
+        gradient: context.shopColors.primaryGradient,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: AppColors.cardShadow,
+            color: context.shopColors.cardShadow,
             blurRadius: 16,
             offset: Offset(0, 7),
           ),
@@ -240,7 +240,7 @@ class _ProfileHeader extends StatelessWidget {
                   const SizedBox(height: 10),
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.accent,
+                      color: context.shopColors.accent,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Padding(
@@ -284,10 +284,10 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
         elevation: 0,
-        color: AppColors.surface,
+        color: context.shopColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: context.shopColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -297,13 +297,13 @@ class _SectionCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Row(
                 children: [
-                  Icon(icon, color: AppColors.primary),
+                  Icon(icon, color: context.shopColors.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: context.shopColors.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -342,14 +342,14 @@ class _ProfileRow extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, size: 20, color: AppColors.textSecondary),
+                  Icon(icon, size: 20, color: context.shopColors.textSecondary),
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 105,
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: context.shopColors.textSecondary,
                         fontSize: 13,
                       ),
                     ),
@@ -359,8 +359,8 @@ class _ProfileRow extends StatelessWidget {
                     child: SelectableText(
                       value,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: context.shopColors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -370,7 +370,7 @@ class _ProfileRow extends StatelessWidget {
               ),
             ),
             if (!isLast)
-              const Divider(height: 1, indent: 32, color: AppColors.border),
+              Divider(height: 1, indent: 32, color: context.shopColors.border),
           ],
         ),
       );
@@ -385,21 +385,21 @@ class _AccountNote extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surfaceVariant,
+          color: context.shopColors.surfaceVariant,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+            Icon(Icons.lock_outline_rounded, color: context.shopColors.primary),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 isBn
                     ? 'এই তথ্য শুধু আপনার সাইন-ইন করা অ্যাকাউন্টের জন্য দেখানো হয়।'
                     : 'These details are shown for your signed-in account only.',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: context.shopColors.textSecondary,
                   fontSize: 13,
                 ),
               ),
@@ -421,10 +421,10 @@ class _EmptyProfile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.account_circle_outlined,
                 size: 64,
-                color: AppColors.textDisabled,
+                color: context.shopColors.textDisabled,
               ),
               const SizedBox(height: 12),
               Text(
@@ -432,7 +432,7 @@ class _EmptyProfile extends StatelessWidget {
                     ? 'প্রোফাইল তথ্য পাওয়া যায়নি। আবার লগইন করুন।'
                     : 'Profile information is unavailable. Please sign in again.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.shopColors.textSecondary),
               ),
             ],
           ),

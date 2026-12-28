@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shopwise_app/features/sales/screens/create_sale_screen.dart' show CreateSaleScreen;
+import 'package:shopwise_app/features/sales/screens/create_sale_screen.dart'
+    show CreateSaleScreen;
 
 import '../core/network/api_exception.dart';
 import '../models/sale_model.dart';
 import '../repositories/invoice_repository.dart';
 
 class SaleHistoryState {
-
   const SaleHistoryState({
     this.invoices = const [],
     this.isLoading = false,
@@ -82,4 +82,5 @@ final invoiceRepositoryProvider = Provider<InvoiceRepository>(
 );
 
 final saleHistoryProvider =
-    StateNotifierProvider<SaleHistoryNotifier, SaleHistoryState>((ref) => SaleHistoryNotifier(ref.watch(invoiceRepositoryProvider)));
+    StateNotifierProvider<SaleHistoryNotifier, SaleHistoryState>(
+        (ref) => SaleHistoryNotifier(ref.watch(invoiceRepositoryProvider)));

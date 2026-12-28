@@ -8,7 +8,9 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/screens/splash_screen.dart';
 import 'features/sales/screens/create_sale_screen.dart';
 import 'firebase_options.dart';
+import 'providers/theme_provider.dart';
 import 'services/notification_service.dart';
+import 'services/offline_sale_queue.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +24,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   await NotificationService.instance.init();
+  OfflineSaleQueue.instance.start();
 
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -37,17 +40,34 @@ Future<void> main() async {
   );
 }
 
-class ShopWiseApp extends StatelessWidget {
+class ShopWiseApp extends ConsumerWidget {
   const ShopWiseApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-      title: 'ShopWise',
-      routes: {
-        '/sales/new': (_) => const CreateSaleScreen(),
-      },
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const SplashScreen(),
-    );
+  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
+        title: 'ShopWise',
+        routes: {
+          '/sales/new': (_) => const CreateSaleScreen(),
+        },
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ref.watch(themeModeProvider),
+        builder: (context, child) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+              systemNavigationBarColor:
+                  Theme.of(context).scaffoldBackgroundColor,
+              systemNavigationBarIconBrightness:
+                  isDark ? Brightness.light : Brightness.dark,
+            ),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+        home: const SplashScreen(),
+      );
 }

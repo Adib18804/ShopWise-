@@ -2,12 +2,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Invoice returned after the backend (or Firestore) processes a sale.
 class SaleModel {
-
   const SaleModel({
     required this.id,
     required this.shopId,
     required this.invoiceNumber,
-    required this.totalAmount, required this.discount, required this.paidAmount, required this.dueAmount, required this.status, this.docId,
+    required this.totalAmount,
+    required this.discount,
+    required this.paidAmount,
+    required this.dueAmount,
+    required this.status,
+    this.docId,
     this.customerId,
     this.customerDocId,
     this.customerName,
@@ -47,13 +51,16 @@ class SaleModel {
     if (rawItems is List) {
       for (final raw in rawItems) {
         if (raw is! Map) continue;
-        items.add(SaleItemModel(
-          productId: _stableId(raw['product_id']?.toString() ?? ''),
-          productName: raw['product_name']?.toString(),
-          quantity: _toDouble(raw['quantity']),
-          unitPrice: _toDouble(raw['unit_price']),
-          totalPrice: _toDouble(raw['total_price']),
-        ),);
+        items.add(
+          SaleItemModel(
+            productId: _stableId(raw['product_id']?.toString() ?? ''),
+            productName: raw['product_name']?.toString(),
+            productDocId: raw['product_id']?.toString(),
+            quantity: _toDouble(raw['quantity']),
+            unitPrice: _toDouble(raw['unit_price']),
+            totalPrice: _toDouble(raw['total_price']),
+          ),
+        );
       }
     }
     final createdRaw = data['created_at'];
@@ -88,9 +95,11 @@ class SaleModel {
   final int id;
   final int shopId;
   final String invoiceNumber;
+
   /// Firestore document id of this invoice (`null` for legacy API objects).
   final String? docId;
   final int? customerId;
+
   /// Firestore document id of the customer who has a baki (due amount).
   final String? customerDocId;
   final String? customerName;
@@ -116,8 +125,7 @@ class SaleModel {
         'due_amount': dueAmount,
         'status': status,
         if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
-        if (returnDate != null)
-          'return_date': returnDate!.toIso8601String(),
+        if (returnDate != null) 'return_date': returnDate!.toIso8601String(),
         'items': items.map((item) => item.toJson()).toList(),
         'payments': payments.map((payment) => payment.toJson()).toList(),
       };
@@ -125,10 +133,14 @@ class SaleModel {
 
 /// One FEFO-allocated line in a processed invoice.
 class SaleItemModel {
-
   const SaleItemModel({
-    required this.productId, required this.quantity, required this.unitPrice, required this.totalPrice, this.id,
+    required this.productId,
+    required this.quantity,
+    required this.unitPrice,
+    required this.totalPrice,
+    this.id,
     this.productName,
+    this.productDocId,
     this.batchId,
     this.purchasePrice,
   });
@@ -137,6 +149,7 @@ class SaleItemModel {
         id: json['id'] == null ? null : _toInt(json['id']),
         productId: _toInt(json['product_id']),
         productName: json['product_name']?.toString(),
+        productDocId: json['product_doc_id']?.toString(),
         batchId: json['batch_id'] == null ? null : _toInt(json['batch_id']),
         quantity: _toDouble(json['quantity']),
         unitPrice: _toDouble(json['unit_price']),
@@ -148,6 +161,10 @@ class SaleItemModel {
   final int? id;
   final int productId;
   final String? productName;
+
+  /// Firestore document id of the product. Populated when the sale is
+  /// processed via [SalesRepository.processSale]; null for legacy records.
+  final String? productDocId;
   final int? batchId;
   final double quantity;
   final double unitPrice;
@@ -167,9 +184,11 @@ class SaleItemModel {
 }
 
 class SalePaymentModel {
-
-  const SalePaymentModel(
-      {required this.amount, required this.paymentMethod, this.id,});
+  const SalePaymentModel({
+    required this.amount,
+    required this.paymentMethod,
+    this.id,
+  });
 
   factory SalePaymentModel.fromJson(Map<String, dynamic> json) =>
       SalePaymentModel(

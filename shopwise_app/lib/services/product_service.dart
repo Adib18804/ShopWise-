@@ -27,9 +27,11 @@ class ProductService {
   /// Real-time stream of all products for the signed-in shop.
   Stream<List<ProductModel>> productsStream() {
     final uid = _uid;
-    return _ref.snapshots().map((snap) => snap.docs
-        .map((d) => ProductModel.fromFirestore(d, shopId: uid))
-        .toList(),);
+    return _ref.snapshots().map(
+          (snap) => snap.docs
+              .map((d) => ProductModel.fromFirestore(d, shopId: uid))
+              .toList(),
+        );
   }
 
   /// One-time fetch with optional client-side search/category filtering.
@@ -50,9 +52,14 @@ class ProductService {
       }
       if (search != null && search.trim().isNotEmpty) {
         final q = search.trim().toLowerCase();
-        list = list.where((p) => p.name.toLowerCase().contains(q) ||
-              (p.sku?.toLowerCase().contains(q) ?? false) ||
-              (p.barcode?.toLowerCase().contains(q) ?? false),).toList();
+        list = list
+            .where(
+              (p) =>
+                  p.name.toLowerCase().contains(q) ||
+                  (p.sku?.toLowerCase().contains(q) ?? false) ||
+                  (p.barcode?.toLowerCase().contains(q) ?? false),
+            )
+            .toList();
       }
       return list;
     } on ApiException {
@@ -83,7 +90,10 @@ class ProductService {
   Future<ProductModel> createProduct({
     required int categoryId,
     required String name,
-    required String unit, required double sellingPrice, required double defaultPurchasePrice, String? sku,
+    required String unit,
+    required double sellingPrice,
+    required double defaultPurchasePrice,
+    String? sku,
     String? barcode,
     String? author,
     String? isbn,
@@ -97,7 +107,8 @@ class ProductService {
         'category_id': categoryId,
         'name': name.trim(),
         if (sku != null && sku.trim().isNotEmpty) 'sku': sku.trim(),
-        if (barcode != null && barcode.trim().isNotEmpty) 'barcode': barcode.trim(),
+        if (barcode != null && barcode.trim().isNotEmpty)
+          'barcode': barcode.trim(),
         if (author != null && author.trim().isNotEmpty) 'author': author.trim(),
         if (isbn != null && isbn.trim().isNotEmpty) 'isbn': isbn.trim(),
         'unit': unit,

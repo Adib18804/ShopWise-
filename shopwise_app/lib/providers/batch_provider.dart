@@ -4,7 +4,6 @@ import '../models/batch_model.dart';
 import '../services/batch_service.dart';
 
 class BatchState {
-
   const BatchState({
     this.batches = const [],
     this.currentStock = 0,
@@ -39,7 +38,6 @@ class BatchState {
 }
 
 class BatchNotifier extends StateNotifier<BatchState> {
-
   BatchNotifier(this.productId, this._service) : super(const BatchState());
   final int productId;
   final BatchService _service;
@@ -47,7 +45,8 @@ class BatchNotifier extends StateNotifier<BatchState> {
   Future<void> load({bool includeDepleted = true}) async {
     state = state.copyWith(isLoading: true);
     try {
-      final result = await _service.getBatches(productId, includeDepleted: includeDepleted);
+      final result = await _service.getBatches(productId,
+          includeDepleted: includeDepleted);
       final product = result['product'] as Map<String, dynamic>;
       final batches = (result['batches'] as List)
           .map((item) => BatchModel.fromJson(item as Map<String, dynamic>))
@@ -59,7 +58,8 @@ class BatchNotifier extends StateNotifier<BatchState> {
     } catch (error) {
       state = state.copyWith(
         isLoading: false,
-        error: error is ApiException ? error.message : 'স্টক তথ্য লোড করা যায়নি',
+        error:
+            error is ApiException ? error.message : 'স্টক তথ্য লোড করা যায়নি',
       );
     }
   }
@@ -83,7 +83,8 @@ class BatchNotifier extends StateNotifier<BatchState> {
       await load();
       return true;
     } catch (error) {
-      state = state.copyWith(error: error is ApiException ? error.message : 'স্টক যোগ করা যায়নি');
+      state = state.copyWith(
+          error: error is ApiException ? error.message : 'স্টক যোগ করা যায়নি');
       return false;
     }
   }
@@ -94,7 +95,9 @@ class BatchNotifier extends StateNotifier<BatchState> {
       await load();
       return true;
     } catch (error) {
-      state = state.copyWith(error: error is ApiException ? error.message : 'ব্যাচ আপডেট করা যায়নি');
+      state = state.copyWith(
+          error:
+              error is ApiException ? error.message : 'ব্যাচ আপডেট করা যায়নি');
       return false;
     }
   }
@@ -105,7 +108,9 @@ class BatchNotifier extends StateNotifier<BatchState> {
       await load();
       return true;
     } catch (error) {
-      state = state.copyWith(error: error is ApiException ? error.message : 'ব্যাচ বন্ধ করা যায়নি');
+      state = state.copyWith(
+          error:
+              error is ApiException ? error.message : 'ব্যাচ বন্ধ করা যায়নি');
       return false;
     }
   }
@@ -115,7 +120,10 @@ class BatchNotifier extends StateNotifier<BatchState> {
       final history = await _service.getStockHistory(productId);
       state = state.copyWith(stockHistory: history);
     } catch (error) {
-      state = state.copyWith(error: error is ApiException ? error.message : 'স্টক ইতিহাস লোড করা যায়নি');
+      state = state.copyWith(
+          error: error is ApiException
+              ? error.message
+              : 'স্টক ইতিহাস লোড করা যায়নি');
     }
   }
 
@@ -124,11 +132,17 @@ class BatchNotifier extends StateNotifier<BatchState> {
       final result = await _service.getFefoRecommendations(productId);
       state = state.copyWith(fefo: result);
     } catch (error) {
-      state = state.copyWith(error: error is ApiException ? error.message : 'FEFO তথ্য লোড করা যায়নি');
+      state = state.copyWith(
+          error: error is ApiException
+              ? error.message
+              : 'FEFO তথ্য লোড করা যায়নি');
     }
   }
 }
 
 final batchServiceProvider = Provider<BatchService>((ref) => BatchService());
 
-final batchProvider = StateNotifierProvider.family<BatchNotifier, BatchState, int>((ref, productId) => BatchNotifier(productId, ref.watch(batchServiceProvider)));
+final batchProvider =
+    StateNotifierProvider.family<BatchNotifier, BatchState, int>(
+        (ref, productId) =>
+            BatchNotifier(productId, ref.watch(batchServiceProvider)));

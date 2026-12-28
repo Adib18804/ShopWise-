@@ -32,8 +32,10 @@ class ReportsRepository {
           .collection('shops')
           .doc(uid)
           .collection('invoices')
-          .where('created_at',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(sevenDaysAgoStart),)
+          .where(
+            'created_at',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(sevenDaysAgoStart),
+          )
           .get();
 
       final invoices = snap.docs.map((d) => _Invoice(d.data())).toList();
@@ -42,11 +44,25 @@ class ReportsRepository {
       double todaySales = 0;
       double todayDue = 0;
       double todayItems = 0;
+      final todayPaidByMethod = <String, double>{};
       for (final inv in invoices) {
         if (!inv.createdAt.isBefore(todayStart)) {
           todaySales += inv.totalAmount;
           if (inv.dueAmount > 0) todayDue += inv.dueAmount;
           todayItems += inv.itemsQuantity;
+          if (inv.payments.isNotEmpty) {
+            for (final payment in inv.payments) {
+              final method = _normalisePaymentMethod(payment.method);
+              todayPaidByMethod[method] =
+                  (todayPaidByMethod[method] ?? 0) + payment.amount;
+            }
+          } else if (inv.paidAmount > 0) {
+            // Backward compatible with invoices created before split-payment
+            // details were persisted.
+            final method = _normalisePaymentMethod(inv.paymentMethod);
+            todayPaidByMethod[method] =
+                (todayPaidByMethod[method] ?? 0) + inv.paidAmount;
+          }
         }
       }
 
@@ -70,13 +86,15 @@ class ReportsRepository {
         totalItemsSold: todayItems,
         totalDueAmount: todayDue,
         salesTrend: trend,
+        paidByMethod: todayPaidByMethod,
       );
     } on ApiException {
       rethrow;
     } catch (error) {
       if (error is FirebaseException) {
         throw ApiException(
-            message: error.message ?? 'রিপোর্ট লোড করা যায়নি',);
+          message: error.message ?? 'রিপোর্ট লোড করা যায়নি',
+        );
       }
       throw ApiException(message: 'রিপোর্ট লোড করা যায়নি');
     }
@@ -84,19 +102,29 @@ class ReportsRepository {
 
   static String _isoDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static String _normalisePaymentMethod(String? method) {
+    final value = method?.trim().toLowerCase() ?? '';
+    return value.isEmpty ? 'unknown' : value;
+  }
 }
 
 /// Lightweight invoice view used only for client-side aggregation.
 class _Invoice {
-
   _Invoice(Map<String, dynamic> data)
       : createdAt = _toDateTime(data['created_at']),
         totalAmount = _toDouble(data['total_amount']),
         dueAmount = _toDouble(data['due_amount']),
+        paidAmount = _toDouble(data['paid_amount']),
+        paymentMethod = data['payment_method']?.toString(),
+        payments = _parsePayments(data['payments']),
         itemsQuantity = _sumQuantities(data['items']);
   final DateTime createdAt;
   final double totalAmount;
   final double dueAmount;
+  final double paidAmount;
+  final String? paymentMethod;
+  final List<_InvoicePayment> payments;
   final double itemsQuantity;
 
   static double _toDouble(dynamic value) {
@@ -121,4 +149,23 @@ class _Invoice {
     }
     return sum;
   }
+
+  static List<_InvoicePayment> _parsePayments(dynamic value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<Map<String, dynamic>>()
+        .map((entry) {
+          final amount = _toDouble(entry['amount']);
+          final method = entry['payment_method']?.toString();
+          return _InvoicePayment(amount, method);
+        })
+        .where((payment) => payment.amount > 0)
+        .toList(growable: false);
+  }
+}
+
+class _InvoicePayment {
+  const _InvoicePayment(this.amount, this.method);
+  final double amount;
+  final String? method;
 }

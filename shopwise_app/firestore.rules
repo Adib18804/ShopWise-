@@ -44,6 +44,12 @@ service cloud.firestore {
         (('total_stock' in data) || ('quantity' in data)) &&
         (!('total_stock' in data) ||
           (data.total_stock is number && data.total_stock >= 0)) &&
+        (!('issued_stock' in data) ||
+          (data.issued_stock is number && data.issued_stock >= 0 &&
+            ((('total_stock' in data) &&
+                data.issued_stock <= data.total_stock) ||
+              (!('total_stock' in data) && ('quantity' in data) &&
+                data.issued_stock <= data.quantity)))) &&
         (!('quantity' in data) ||
           (data.quantity is number && data.quantity >= 0)) &&
         ('selling_price' in data) &&
@@ -53,9 +59,9 @@ service cloud.firestore {
         (('default_purchase_price' in data) || ('purchase_price' in data)) &&
         (!('default_purchase_price' in data) ||
           (data.default_purchase_price is number &&
-            data.default_purchase_price > 0)) &&
+            data.default_purchase_price >= 0)) &&
         (!('purchase_price' in data) ||
-          (data.purchase_price is number && data.purchase_price > 0));
+          (data.purchase_price is number && data.purchase_price >= 0));
     }
 
     function invoiceItemValid(items, index) {
@@ -172,6 +178,71 @@ service cloud.firestore {
           request.resource.data.total_due is number &&
           request.resource.data.total_due >= 0;
         allow delete: if isShopOwner(shopId);
+
+        match /payments/{paymentId} {
+          allow read: if isShopOwner(shopId);
+          allow create: if isShopOwner(shopId) &&
+            request.resource.data.keys().hasAll([
+              'amount', 'payment_method', 'recorded_at', 'due_before', 'due_after'
+            ]) &&
+            request.resource.data.amount is number &&
+            request.resource.data.amount > 0 &&
+            request.resource.data.amount <= request.resource.data.due_before &&
+            request.resource.data.payment_method in [
+              'cash', 'bkash', 'nagad', 'rocket', 'bank', 'bank_transfer', 'card'
+            ] &&
+            request.resource.data.recorded_at is timestamp &&
+            request.resource.data.due_before is number &&
+            request.resource.data.due_after is number &&
+            request.resource.data.due_after >= 0 &&
+            math.abs(
+              request.resource.data.due_before -
+              request.resource.data.amount -
+              request.resource.data.due_after
+            ) < 0.01;
+          allow update, delete: if false;
+        }
+      }
+
+      match /stock_transactions/{transactionId} {
+        allow read: if isShopOwner(shopId);
+        allow create: if isShopOwner(shopId) &&
+          request.resource.data.keys().hasAll([
+            'product_id', 'transaction_type', 'quantity', 'created_at'
+          ]) &&
+          request.resource.data.product_id is string &&
+          request.resource.data.transaction_type in [
+            'PURCHASE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'SALE', 'ISSUE', 'RETURN'
+          ] &&
+          request.resource.data.quantity is number &&
+          request.resource.data.quantity > 0 &&
+          request.resource.data.created_at is timestamp;
+        allow update, delete: if false;
+      }
+
+      match /library_issues/{issueId} {
+        allow read: if isShopOwner(shopId);
+        allow create: if isShopOwner(shopId) &&
+          request.resource.data.keys().hasAll([
+            'product_id', 'product_name', 'member_id', 'member_name',
+            'quantity', 'issued_at', 'due_date', 'status'
+          ]) &&
+          request.resource.data.product_id is string &&
+          request.resource.data.product_name is string &&
+          request.resource.data.member_id is string &&
+          request.resource.data.member_name is string &&
+          request.resource.data.quantity is number &&
+          request.resource.data.quantity > 0 &&
+          request.resource.data.issued_at is timestamp &&
+          request.resource.data.due_date is timestamp &&
+          request.resource.data.status == 'issued';
+        allow update: if isShopOwner(shopId) &&
+          resource.data.status == 'issued' &&
+          request.resource.data.status == 'returned' &&
+          request.resource.data.returned_at is timestamp &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'returned_at']);
+        allow delete: if false;
       }
 
       match /categories/{categoryId} {

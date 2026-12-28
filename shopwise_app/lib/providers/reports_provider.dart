@@ -5,7 +5,6 @@ import '../models/daily_report_model.dart';
 import '../repositories/reports_repository.dart';
 
 class ReportsState {
-
   const ReportsState({this.isLoading = false, this.summary, this.error});
   final bool isLoading;
   final DailyReportModel? summary;
@@ -13,7 +12,6 @@ class ReportsState {
 }
 
 class ReportsController extends StateNotifier<ReportsState> {
-
   ReportsController(this._repository) : super(const ReportsState());
   final ReportsRepository _repository;
 

@@ -2,23 +2,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Category model
 class CategoryModel {
-
   CategoryModel({
     required this.id,
-    required this.shopId, required this.name, required this.createdAt, required this.updatedAt, this.docId,
+    required this.shopId,
+    required this.name,
+    required this.createdAt,
+    required this.updatedAt,
+    this.docId,
     this.description,
     this.productCount,
   });
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) => CategoryModel(
-      id: json['id'] as int,
-      shopId: json['shop_id'] as int,
-      name: json['name'] as String,
-      description: json['description'] as String?,
-      productCount: json['product_count'] as int?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
-    );
+        id: json['id'] as int,
+        shopId: json['shop_id'] as int,
+        name: json['name'] as String,
+        description: json['description'] as String?,
+        productCount: json['product_count'] as int?,
+        createdAt: DateTime.parse(json['created_at'] as String),
+        updatedAt: DateTime.parse(json['updated_at'] as String),
+      );
 
   /// Builds a [CategoryModel] from a Firestore document. The legacy `int` id is
   /// a stable hash of the document id so existing int-based UI (dropdowns,
@@ -40,6 +43,7 @@ class CategoryModel {
     );
   }
   final int id;
+
   /// Firestore document id; `null` for legacy API-parsed categories.
   final String? docId;
   final int shopId;
@@ -50,14 +54,14 @@ class CategoryModel {
   final DateTime updatedAt;
 
   Map<String, dynamic> toJson() => {
-      'id': id,
-      'shop_id': shopId,
-      'name': name,
-      'description': description,
-      'product_count': productCount,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-    };
+        'id': id,
+        'shop_id': shopId,
+        'name': name,
+        'description': description,
+        'product_count': productCount,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
+      };
 
   CategoryModel copyWith({
     int? id,
@@ -68,16 +72,17 @@ class CategoryModel {
     int? productCount,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) => CategoryModel(
-      id: id ?? this.id,
-      docId: docId ?? this.docId,
-      shopId: shopId ?? this.shopId,
-      name: name ?? this.name,
-      description: description ?? this.description,
-      productCount: productCount ?? this.productCount,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-    );
+  }) =>
+      CategoryModel(
+        id: id ?? this.id,
+        docId: docId ?? this.docId,
+        shopId: shopId ?? this.shopId,
+        name: name ?? this.name,
+        description: description ?? this.description,
+        productCount: productCount ?? this.productCount,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
 
   static DateTime _toDateTime(dynamic value) {
     if (value is Timestamp) return value.toDate();

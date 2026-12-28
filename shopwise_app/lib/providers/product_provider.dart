@@ -9,7 +9,6 @@ import 'category_provider.dart';
 
 /// Product state (unchanged contract).
 class ProductState {
-
   ProductState({
     this.products = const [],
     this.isLoading = false,
@@ -33,32 +32,36 @@ class ProductState {
     String? searchQuery,
     int? selectedCategoryId,
     bool clearCategory = false,
-  }) => ProductState(
-      products: products ?? this.products,
-      isLoading: isLoading ?? this.isLoading,
-      isRefreshing: isRefreshing ?? this.isRefreshing,
-      error: error,
-      searchQuery: searchQuery ?? this.searchQuery,
-      selectedCategoryId:
-          clearCategory ? null : (selectedCategoryId ?? this.selectedCategoryId),
-    );
+  }) =>
+      ProductState(
+        products: products ?? this.products,
+        isLoading: isLoading ?? this.isLoading,
+        isRefreshing: isRefreshing ?? this.isRefreshing,
+        error: error,
+        searchQuery: searchQuery ?? this.searchQuery,
+        selectedCategoryId: clearCategory
+            ? null
+            : (selectedCategoryId ?? this.selectedCategoryId),
+      );
 
   ProductState clearError() => ProductState(
-      products: products,
-      isLoading: isLoading,
-      isRefreshing: isRefreshing,
-      searchQuery: searchQuery,
-      selectedCategoryId: selectedCategoryId,
-    );
+        products: products,
+        isLoading: isLoading,
+        isRefreshing: isRefreshing,
+        searchQuery: searchQuery,
+        selectedCategoryId: selectedCategoryId,
+      );
 
   /// Get filtered products
   List<ProductModel> get filteredProducts => products;
 
   /// Get low stock products
-  List<ProductModel> get lowStockProducts => products.where((product) => product.isLowStock).toList();
+  List<ProductModel> get lowStockProducts =>
+      products.where((product) => product.isLowStock).toList();
 
   /// Get out of stock products
-  List<ProductModel> get outOfStockProducts => products.where((product) => product.isOutOfStock).toList();
+  List<ProductModel> get outOfStockProducts =>
+      products.where((product) => product.isOutOfStock).toList();
 }
 
 /// Product state notifier backed by a Firestore real-time stream.
@@ -68,7 +71,6 @@ class ProductState {
 /// stays live without extra round-trips. CRUD methods write to Firestore and
 /// let the stream refresh the list automatically.
 class ProductNotifier extends StateNotifier<ProductState> {
-
   ProductNotifier(this._productService, this._ref) : super(ProductState());
   final ProductService _productService;
   final Ref _ref;
@@ -137,7 +139,10 @@ class ProductNotifier extends StateNotifier<ProductState> {
   Future<bool> createProduct({
     required int categoryId,
     required String name,
-    required String unit, required double sellingPrice, required double defaultPurchasePrice, String? sku,
+    required String unit,
+    required double sellingPrice,
+    required double defaultPurchasePrice,
+    String? sku,
     String? barcode,
     String? author,
     String? isbn,
@@ -272,9 +277,14 @@ class ProductNotifier extends StateNotifier<ProductState> {
     }
     if (_search != null && _search!.trim().isNotEmpty) {
       final q = _search!.trim().toLowerCase();
-      filtered = filtered.where((p) => p.name.toLowerCase().contains(q) ||
-            (p.sku?.toLowerCase().contains(q) ?? false) ||
-            (p.barcode?.toLowerCase().contains(q) ?? false),).toList();
+      filtered = filtered
+          .where(
+            (p) =>
+                p.name.toLowerCase().contains(q) ||
+                (p.sku?.toLowerCase().contains(q) ?? false) ||
+                (p.barcode?.toLowerCase().contains(q) ?? false),
+          )
+          .toList();
     }
     state = ProductState(
       products: _enrich(filtered),
@@ -305,7 +315,8 @@ class ProductNotifier extends StateNotifier<ProductState> {
 }
 
 /// Product service provider
-final productServiceProvider = Provider<ProductService>((ref) => ProductService());
+final productServiceProvider =
+    Provider<ProductService>((ref) => ProductService());
 
 /// Product state provider
 final productProvider =
