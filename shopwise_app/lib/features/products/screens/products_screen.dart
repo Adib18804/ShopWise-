@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../models/product_model.dart';
 import '../../../providers/category_provider.dart';
 import '../../../providers/insight_provider.dart';
+import '../../../providers/language_provider.dart';
 import '../../../providers/product_provider.dart';
 import 'product_detail_screen.dart';
 import 'product_form_screen.dart';
@@ -103,13 +104,19 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
     final selected = await showDialog<int?>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('ক্যাটাগরি নির্বাচন করুন'),
+        title: Text(
+          ref.read(appLocalizationsProvider).isBn
+              ? 'ক্যাটাগরি নির্বাচন করুন'
+              : 'Select Category',
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                title: const Text('সব'),
+                title: Text(
+                  ref.read(appLocalizationsProvider).isBn ? 'সব' : 'All',
+                ),
                 leading: Radio<int?>(
                   value: null,
                   groupValue: currentCategoryId,
@@ -170,7 +177,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
                 controller: _searchController,
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText: 'পণ্য খুঁজুন...',
+                  hintText: ref.watch(appLocalizationsProvider).isBn
+                      ? 'পণ্য খুঁজুন...'
+                      : 'Search products...',
                   border: InputBorder.none,
                   hintStyle: TextStyle(color: context.shopColors.textSecondary),
                 ),
@@ -180,7 +189,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
                 ),
                 onChanged: _handleSearch,
               )
-            : const Text('আমার স্টক'),
+            : Text(
+                ref.watch(appLocalizationsProvider).isBn
+                    ? 'আমার স্টক'
+                    : 'My Stock',
+              ),
         backgroundColor: context.shopColors.surface,
         foregroundColor: context.shopColors.textPrimary,
         elevation: 0,

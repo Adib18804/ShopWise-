@@ -252,7 +252,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? 'পণ্য সম্পাদনা' : 'নতুন পণ্য'),
+        title: Text(
+          isEditing
+              ? (isBn ? 'পণ্য সম্পাদনা' : 'Edit Product')
+              : (isBn ? 'নতুন পণ্য' : 'New Product'),
+        ),
         backgroundColor: context.shopColors.primary,
         foregroundColor: context.shopColors.textOnPrimary,
       ),
@@ -283,13 +287,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               // Name field
               AuthTextField(
                 controller: _nameController,
-                label: 'পণ্যের নাম *',
-                hint: 'যেমন: দুধ, চাল',
+                label: isBn ? 'পণ্যের নাম *' : 'Product Name *',
+                hint: isBn ? 'যেমন: দুধ, চাল' : 'e.g. Milk, Rice',
                 prefixIcon: const Icon(Icons.inventory_2),
                 enabled: !_isSubmitting,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return 'পণ্যের নাম প্রয়োজন';
+                    return isBn ? 'পণ্যের নাম প্রয়োজন' : 'Product name is required';
                   }
                   if (value.trim().length < 2) {
                     return 'পণ্যের নাম কমপক্ষে ২ অক্ষর হতে হবে';

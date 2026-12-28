@@ -74,6 +74,7 @@ class CustomerRepository {
   Future<CustomerModel> create({
     required String name,
     required String phone,
+    double? creditLimit,
   }) async {
     try {
       final now = DateTime.now().toUtc();
@@ -81,6 +82,7 @@ class CustomerRepository {
         'name': name.trim(),
         'phone': phone.trim(),
         'total_due': 0.0,
+        if (creditLimit != null && creditLimit > 0) 'credit_limit': creditLimit,
         'created_at': Timestamp.fromDate(now),
         'updated_at': Timestamp.fromDate(now),
       };

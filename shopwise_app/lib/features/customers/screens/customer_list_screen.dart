@@ -700,12 +700,29 @@ class _CustomerCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (hasDue || customer.lastPaymentAt != null) ...[
+            if (customer.creditLimit != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                l.isBn
+                    ? 'বকেয়া লিমিট: ৳${customer.creditLimit!.toStringAsFixed(0)}'
+                    : 'Credit limit: ৳${customer.creditLimit!.toStringAsFixed(0)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: (hasDue && customer.totalDue >= customer.creditLimit!)
+                      ? context.shopColors.error
+                      : context.shopColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            if (hasDue ||
+                customer.phone.trim().isNotEmpty ||
+                customer.lastPaymentAt != null) ...[
               const Divider(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (hasDue) ...[
+                  if (customer.phone.trim().isNotEmpty) ...[
                     IconButton.outlined(
                       onPressed: onCall,
                       tooltip: l.isBn ? 'কল করুন' : 'Call customer',
@@ -722,7 +739,8 @@ class _CustomerCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     IconButton.outlined(
                       onPressed: onWhatsApp,
-                      tooltip: l.isBn ? 'WhatsApp রিমাইন্ডার' : 'WhatsApp reminder',
+                      tooltip:
+                          l.isBn ? 'WhatsApp রিমাইন্ডার' : 'WhatsApp reminder',
                       icon: Icon(
                         Icons.chat_outlined,
                         size: 19,
@@ -738,14 +756,16 @@ class _CustomerCard extends StatelessWidget {
                       icon: const Icon(Icons.history, size: 19),
                       visualDensity: VisualDensity.compact,
                     ),
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    onPressed: onPayment,
-                    icon: const Icon(Icons.payments_outlined, size: 18),
-                    label: Text(l.isBn ? 'পেমেন্ট' : 'Pay'),
-                    style: TextButton.styleFrom(
-                        foregroundColor: context.shopColors.success),
-                  ),
+                  if (hasDue) ...[
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: onPayment,
+                      icon: const Icon(Icons.payments_outlined, size: 18),
+                      label: Text(l.isBn ? 'পেমেন্ট' : 'Pay'),
+                      style: TextButton.styleFrom(
+                          foregroundColor: context.shopColors.success),
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -801,19 +821,25 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _limitCtrl = TextEditingController();
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
+    _limitCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final parsedLimit = double.tryParse(_limitCtrl.text.trim());
     final customer = await ref.read(customerProvider.notifier).createCustomer(
           name: _nameCtrl.text.trim(),
           phone: _phoneCtrl.text.trim(),
+          creditLimit: (parsedLimit != null && parsedLimit > 0)
+              ? parsedLimit
+              : null,
         );
     if (!mounted) return;
     if (customer != null) Navigator.of(context).pop();
@@ -891,6 +917,22 @@ class _NewCustomerSheetState extends ConsumerState<_NewCustomerSheet> {
                   return null;
                 },
               ),
+              if (!widget.isLibrary) ...[
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _limitCtrl,
+                  enabled: !state.isSubmitting,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: l.isBn
+                        ? 'বকেয়া লিমিট (ঐচ্ছিক, ৳)'
+                        : 'Credit Limit (Optional, ৳)',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.warning_amber_outlined),
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,

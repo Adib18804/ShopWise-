@@ -77,10 +77,15 @@ class CustomerNotifier extends StateNotifier<CustomerState> {
   Future<CustomerModel?> createCustomer({
     required String name,
     required String phone,
+    double? creditLimit,
   }) async {
     state = state.copyWith(isSubmitting: true);
     try {
-      final customer = await _repo.create(name: name, phone: phone);
+      final customer = await _repo.create(
+        name: name,
+        phone: phone,
+        creditLimit: creditLimit,
+      );
       state = state.copyWith(
         isSubmitting: false,
         successMessage: 'গ্রাহক তৈরি হয়েছে',
