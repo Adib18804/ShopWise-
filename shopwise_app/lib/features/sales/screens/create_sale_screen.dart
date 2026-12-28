@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/shopwise_palette.dart';
 import '../../../core/localized_digit_input_formatter.dart';
@@ -370,13 +371,38 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
     final result = ref.read(salesProvider);
     if (succeeded) {
       final isBn = ref.read(appLocalizationsProvider).isBn;
-      _showMessage(
-        isLibrary
-            ? (isBn ? 'বই ইস্যু সফল হয়েছে' : 'Book issued successfully')
-            : result.successMessage ??
-                '\u09ac\u09bf\u0995\u09cd\u09b0\u09df \u09b8\u09ab\u09b2\u09ad\u09be\u09ac\u09c7 \u09b8\u09ae\u09cd\u09aa\u09a8\u09cd\u09a8 \u09b9\u09df\u09c7\u099b\u09c7',
-        isError: false,
-      );
+      final shopName =
+          ref.read(shopProvider).shop?.shopName ?? 'ShopWise';
+      final receiptLines = _cart.values.map((line) {
+        final qty = _formatQuantity(line.quantityCents);
+        final lineTotal =
+            (_lineTotalCents(line.quantityCents, _toCents(line.product.sellingPrice)) / 100)
+                .toStringAsFixed(0);
+        return '• ${line.product.name} ($qty ${line.product.unit}) = ৳$lineTotal';
+      }).join('\n');
+      final totalStr = (payableCents / 100).toStringAsFixed(0);
+      final paidStr = (paidCents / 100).toStringAsFixed(0);
+      final dueStr = (dueCents / 100).toStringAsFixed(0);
+      final receiptText = isBn
+          ? '🧾 *$shopName — ডিজিটাল রিসিট*\n'
+              '${selectedCustomer != null ? 'গ্রাহক: ${selectedCustomer.name}\n' : ''}'
+              '----------------\n'
+              '$receiptLines\n'
+              '----------------\n'
+              'মোট: ৳$totalStr\n'
+              'পরিশোধ: ৳$paidStr\n'
+              '${dueCents > 0 ? 'বাকি: ৳$dueStr\n' : ''}'
+              'ধন্যবাদ!'
+          : '🧾 *$shopName — Digital Receipt*\n'
+              '${selectedCustomer != null ? 'Customer: ${selectedCustomer.name}\n' : ''}'
+              '----------------\n'
+              '$receiptLines\n'
+              '----------------\n'
+              'Total: ৳$totalStr\n'
+              'Paid: ৳$paidStr\n'
+              '${dueCents > 0 ? 'Due: ৳$dueStr\n' : ''}'
+              'Thank you!';
+
       setState(() {
         _cart.clear();
         _discountController.text = '0.00';
@@ -385,7 +411,47 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
       });
       _syncDefaultPaidAmount();
       ref.read(productProvider.notifier).refreshProducts();
-      Navigator.of(context).pop(true);
+
+      if (!isLibrary && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(isBn ? 'বিক্রি সম্পন্ন! 🎉' : 'Sale Complete! 🎉'),
+            content: SingleChildScrollView(child: Text(receiptText)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(isBn ? 'বন্ধ করুন' : 'Done'),
+              ),
+              FilledButton.icon(
+                onPressed: () async {
+                  final rawPhone = selectedCustomer?.phone.trim() ?? '';
+                  final digits = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
+                  final normalized =
+                      digits.startsWith('01') && digits.length == 11
+                          ? '88$digits'
+                          : digits;
+                  final uri = Uri.parse(
+                    normalized.isNotEmpty
+                        ? 'https://wa.me/$normalized?text=${Uri.encodeComponent(receiptText)}'
+                        : 'https://wa.me/?text=${Uri.encodeComponent(receiptText)}',
+                  );
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: Text(isBn ? 'WhatsApp রিসিট' : 'WhatsApp Receipt'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        _showMessage(
+          isBn ? 'বই ইস্যু সফল হয়েছে' : 'Book issued successfully',
+          isError: false,
+        );
+      }
+      if (mounted) Navigator.of(context).pop(true);
     } else {
       _showMessage(
         result.error ??

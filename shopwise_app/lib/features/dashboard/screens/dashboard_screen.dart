@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/shopwise_palette.dart';
 import '../../../core/theme/app_theme.dart';
@@ -200,6 +201,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               ? summary.expiryAlerts.length
                               : 0,
                           l: l,
+                          onOrderList: summary.stockOutAlerts.isNotEmpty
+                              ? () => _showSupplierOrderDialog(
+                                    context,
+                                    summary.stockOutAlerts,
+                                    shop.shop?.shopName ?? 'ShopWise',
+                                    l,
+                                  )
+                              : null,
                         ),
                         const SizedBox(height: 10),
                       ],
@@ -579,6 +588,7 @@ class _DailyAssistantBanner extends StatelessWidget {
     required this.lowStockCount,
     required this.expiryCount,
     required this.l,
+    this.onOrderList,
   });
 
   final double todaySales;
@@ -586,6 +596,7 @@ class _DailyAssistantBanner extends StatelessWidget {
   final int lowStockCount;
   final int expiryCount;
   final AppLocalizations l;
+  final VoidCallback? onOrderList;
 
   @override
   Widget build(BuildContext context) {
@@ -631,10 +642,70 @@ class _DailyAssistantBanner extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (onOrderList != null) ...[
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: onOrderList,
+              style: TextButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(l.isBn ? 'অর্ডার লিস্ট' : 'Order List'),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+Future<void> _showSupplierOrderDialog(
+  BuildContext context,
+  List<StockOutAlert> alerts,
+  String shopName,
+  AppLocalizations l,
+) async {
+  final lines = alerts.map((a) {
+    final stock = a.currentStock.toStringAsFixed(0);
+    return '• ${a.productName} (${l.isBn ? 'বর্তমান স্টক' : 'Stock'}: $stock)';
+  }).join('\n');
+  final orderText = l.isBn
+      ? '📦 *$shopName — সাপ্লায়ার অর্ডার লিস্ট*\n'
+          'নিচের পণ্যগুলোর স্টক শেষের দিকে, অনুগ্রহ করে পাঠাবেন:\n'
+          '----------------\n'
+          '$lines\n'
+          '----------------'
+      : '📦 *$shopName — Supplier Order List*\n'
+          'Please restock the following low-stock items:\n'
+          '----------------\n'
+          '$lines\n'
+          '----------------';
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.isBn ? 'অটো অর্ডার লিস্ট' : 'Auto Supplier Order List'),
+      content: SingleChildScrollView(child: Text(orderText)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(l.isBn ? 'বন্ধ করুন' : 'Close'),
+        ),
+        FilledButton.icon(
+          onPressed: () async {
+            final uri = Uri.parse(
+              'https://wa.me/?text=${Uri.encodeComponent(orderText)}',
+            );
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          },
+          icon: const Icon(Icons.chat_outlined, size: 18),
+          label: Text(l.isBn ? 'WhatsApp অর্ডার' : 'Send on WhatsApp'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SmartSummaryCard extends StatelessWidget {
