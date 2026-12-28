@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/language_provider.dart';
 
 import '../../../core/theme/shopwise_palette.dart';
 import '../../../models/daily_report_model.dart';
@@ -24,25 +25,26 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isBn = ref.watch(appLocalizationsProvider).isBn;
     final state = ref.watch(reportsProvider);
     final report = state.summary;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          '\u09a6\u09c8\u09a8\u09bf\u0995 \u09b0\u09bf\u09aa\u09cb\u09b0\u09cd\u099f',
+        title: Text(
+          isBn ? 'দৈনিক রিপোর্ট' : 'Daily Report',
         ),
         backgroundColor: context.shopColors.primary,
         foregroundColor: context.shopColors.textOnPrimary,
         actions: [
           IconButton(
-            tooltip: 'মাসিক ও বার্ষিক রিপোর্ট',
+            tooltip: isBn ? 'মাসিক ও বার্ষিক রিপোর্ট' : 'Period Report',
             icon: const Icon(Icons.date_range_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const PeriodReportScreen())),
           ),
           IconButton(
-            tooltip: '\u0986\u09aa\u09a1\u09c7\u099f',
+            tooltip: isBn ? 'আপডেট' : 'Refresh',
             onPressed: state.isLoading
                 ? null
                 : () => ref.read(reportsProvider.notifier).load(),
@@ -70,18 +72,18 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '\u0986\u099c\u0995\u09c7\u09b0 \u09b8\u09be\u09b0\u09be\u0982\u09b6',
-                          style: TextStyle(color: Colors.white70, fontSize: 14),
+                          isBn ? 'আজকের সারাংশ' : "Today's Summary",
+                          style: const TextStyle(color: Colors.white70, fontSize: 14),
                         ),
-                        SizedBox(height: 8),
+                        const SizedBox(height: 8),
                         Text(
-                          '\u09b8\u09be\u09b0\u09be\u09a6\u09bf\u09a8\u09c7\u09b0 \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
-                          style: TextStyle(
+                          isBn ? 'সারাদিনের বিক্রি' : 'Total Sales Today',
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
@@ -120,24 +122,21 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             if (report != null) ...[
               const SizedBox(height: 20),
               _StatCard(
-                title:
-                    '\u09ae\u09cb\u099f \u09ac\u09bf\u0995\u09cd\u09b0\u09bf',
+                title: isBn ? 'মোট বিক্রি' : 'Total Sales',
                 value: '\u09F3${_amount(report.totalSalesAmount)}',
                 icon: Icons.trending_up_rounded,
                 colors: const [Color(0xFFFF9800), Color(0xFFFFB74D)],
               ),
               const SizedBox(height: 12),
               _StatCard(
-                title:
-                    '\u09ac\u09bf\u0995\u09cd\u09b0\u09bf\u09a4 \u09aa\u09a3\u09cd\u09af\u09c7\u09b0 \u09aa\u09b0\u09bf\u09ae\u09be\u09a3',
+                title: isBn ? 'বিক্রিত পণ্যের পরিমাণ' : 'Items Sold',
                 value: _quantity(report.totalItemsSold),
                 icon: Icons.shopping_basket_outlined,
                 colors: const [Color(0xFF2196F3), Color(0xFF64B5F6)],
               ),
               const SizedBox(height: 12),
               _StatCard(
-                title:
-                    '\u09ac\u09be\u0995\u09bf \u09aa\u09be\u0993\u09a8\u09be',
+                title: isBn ? 'বাকি পাওনা' : 'Total Due',
                 value: '\u09F3${_amount(report.totalDueAmount)}',
                 icon: Icons.account_balance_wallet_outlined,
                 colors: const [Color(0xFF2E7D32), Color(0xFF66BB6A)],
@@ -151,7 +150,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'আজকের আদায়ের মাধ্যম',
+                          isBn ? 'আজকের আদায়ের মাধ্যম' : 'Payments Collected',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),

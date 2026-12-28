@@ -1,18 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../providers/language_provider.dart';
 
 /// Period totals use invoice revenue after discounts. Expense records are
 /// separate from inventory purchases and never alter sales or stock.
-class PeriodReportScreen extends StatefulWidget {
+class PeriodReportScreen extends ConsumerStatefulWidget {
   const PeriodReportScreen({super.key});
 
   @override
-  State<PeriodReportScreen> createState() => _PeriodReportScreenState();
+  ConsumerState<PeriodReportScreen> createState() => _PeriodReportScreenState();
 }
 
-class _PeriodReportScreenState extends State<PeriodReportScreen> {
+class _PeriodReportScreenState extends ConsumerState<PeriodReportScreen> {
   int _period = 1;
   DateTime _anchor = DateTime.now();
   bool _loading = false;
@@ -230,21 +232,22 @@ class _PeriodReportScreenState extends State<PeriodReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isBn = ref.watch(appLocalizationsProvider).isBn;
     return Scaffold(
-      appBar: AppBar(title: const Text('সময়ভিত্তিক রিপোর্ট')),
+      appBar: AppBar(title: Text(isBn ? 'সময়ভিত্তিক রিপোর্ট' : 'Period Report')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loading ? null : _addExpense,
         icon: const Icon(Icons.add),
-        label: const Text('খরচ যোগ'),
+        label: Text(isBn ? 'খরচ যোগ' : 'Add Expense'),
       ),
       body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
           children: [
             SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('দিন')),
-                ButtonSegment(value: 1, label: Text('মাস')),
-                ButtonSegment(value: 2, label: Text('বছর')),
+              segments: [
+                ButtonSegment(value: 0, label: Text(isBn ? 'দিন' : 'Day')),
+                ButtonSegment(value: 1, label: Text(isBn ? 'মাস' : 'Month')),
+                ButtonSegment(value: 2, label: Text(isBn ? 'বছর' : 'Year')),
               ],
               selected: {_period},
               onSelectionChanged: (selection) {

@@ -323,15 +323,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen>
 // Filter chips bar
 // =============================================================================
 
-class _FilterChipsBar extends StatelessWidget {
+class _FilterChipsBar extends ConsumerWidget {
   const _FilterChipsBar({required this.active, required this.onSelected});
   final _StockFilter active;
   final ValueChanged<_StockFilter> onSelected;
 
   @override
-  Widget build(BuildContext context) {
-    // Simplified bilingual — just Bengali for now (matches target audience).
-    const isBn = true;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isBn = ref.watch(appLocalizationsProvider).isBn;
     return Container(
       color: context.shopColors.surface,
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
