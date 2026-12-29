@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/shopwise_palette.dart';
 import '../../features/auth/screens/welcome_screen.dart';
+import '../../features/business/screens/shop_tools_screen.dart';
 import '../../features/customers/screens/customer_list_screen.dart';
 import '../../features/dashboard/screens/admin_feedback_screen.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
@@ -776,6 +777,18 @@ class _MoreSheet extends ConsumerWidget {
                   onChanged: (enabled) => ref
                       .read(themeModeProvider.notifier)
                       .setMode(enabled ? ThemeMode.dark : ThemeMode.light),
+                ),
+                _SheetTile(
+                  icon: Icons.build_circle_outlined,
+                  label: l.isBn ? 'বিজনেস টুলস ও ক্যাশ বক্স' : 'Business Tools',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ShopToolsScreen(),
+                      ),
+                    );
+                  },
                 ),
                 _SheetTile(
                   icon: Icons.receipt_long_rounded,

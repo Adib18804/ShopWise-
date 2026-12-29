@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/bd_product_catalog.dart';
+import '../../../widgets/barcode_scanner_screen.dart';
 
 import '../../../core/theme/shopwise_palette.dart';
 import '../../../core/localized_digit_input_formatter.dart';
@@ -360,12 +361,39 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                 enabled: !_isSubmitting,
               ),
               const SizedBox(height: 16),
-              AuthTextField(
-                controller: _barcodeController,
-                label: 'বারকোড (ঐচ্ছিক)',
-                hint: 'পণ্যের বারকোড',
-                prefixIcon: const Icon(Icons.qr_code),
-                enabled: !_isSubmitting,
+              Row(
+                children: [
+                  Expanded(
+                    child: AuthTextField(
+                      controller: _barcodeController,
+                      label: isBn ? 'বারকোড (ঐচ্ছিক)' : 'Barcode (Optional)',
+                      hint: isBn ? 'পণ্যের বারকোড' : 'Product barcode',
+                      prefixIcon: const Icon(Icons.qr_code),
+                      enabled: !_isSubmitting,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: isBn ? 'ক্যামেরা দিয়ে স্ক্যান' : 'Scan barcode',
+                    onPressed: _isSubmitting
+                        ? null
+                        : () async {
+                            final code = await Navigator.of(context).push<String>(
+                              MaterialPageRoute<String>(
+                                builder: (_) => BarcodeScannerScreen(
+                                  title: isBn
+                                      ? 'বারকোড স্ক্যান করুন'
+                                      : 'Scan Barcode',
+                                ),
+                              ),
+                            );
+                            if (code != null && mounted) {
+                              _barcodeController.text = code;
+                            }
+                          },
+                    icon: const Icon(Icons.qr_code_scanner),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
 

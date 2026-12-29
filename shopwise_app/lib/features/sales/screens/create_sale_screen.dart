@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../widgets/barcode_scanner_screen.dart';
 
 import '../../../core/theme/shopwise_palette.dart';
 import '../../../core/localized_digit_input_formatter.dart';
@@ -535,6 +537,16 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
       appBar: AppBar(
         actions: [
           IconButton(
+            tooltip: isBn ? 'ভয়েস বিক্রি (বাংলা)' : 'Voice to Sale',
+            icon: const Icon(Icons.mic_outlined),
+            onPressed: () => _startVoiceSale(isBn),
+          ),
+          IconButton(
+            tooltip: isBn ? 'বারকোড স্ক্যান' : 'Scan Barcode',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () => _scanBarcodeToCart(isBn),
+          ),
+          IconButton(
               tooltip: 'Pending sales',
               icon: const Icon(Icons.pending_actions),
               onPressed: () => Navigator.of(context).push(
@@ -904,6 +916,111 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
       );
     });
     _syncDefaultPaidAmount();
+  }
+
+  Future<void> _scanBarcodeToCart(bool isBn) async {
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => BarcodeScannerScreen(
+          title: isBn ? 'বারকোড স্ক্যান করুন' : 'Scan Barcode',
+        ),
+      ),
+    );
+    if (code == null || !mounted) return;
+    final products = ref.read(productProvider).products;
+    final match = products.where((p) => p.barcode == code).firstOrNull;
+    if (match == null) {
+      _showMessage(
+        isBn
+            ? 'বারকোড ($code) পাওয়া যায়নি'
+            : 'No product found for barcode $code',
+      );
+      return;
+    }
+    _addProduct(match);
+    _showMessage(
+      isBn ? '${match.name} কার্টে যোগ হয়েছে' : 'Added ${match.name}',
+      isError: false,
+    );
+  }
+
+  Future<void> _startVoiceSale(bool isBn) async {
+    final speech = SpeechToText();
+    final available = await speech.initialize();
+    if (!available || !mounted) {
+      _showMessage(
+        isBn ? 'ভয়েস ইনপুট চালু করা যায়নি' : 'Speech recognition unavailable',
+      );
+      return;
+    }
+    var spoken = '';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          if (!speech.isListening) {
+            speech.listen(
+              localeId: isBn ? 'bn_BD' : 'en_US',
+              onResult: (result) {
+                setModalState(() => spoken = result.recognizedWords);
+              },
+            );
+          }
+          return AlertDialog(
+            title: Text(isBn ? 'বলে বিক্রি করুন 🎙️' : 'Voice-to-Sale 🎙️'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  spoken.isEmpty
+                      ? (isBn
+                          ? 'বলুন: যেমন "চাল, সাবান"...'
+                          : 'Speak product names...')
+                      : spoken,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  speech.stop();
+                  Navigator.of(ctx).pop();
+                },
+                child: Text(isBn ? 'বন্ধ' : 'Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  speech.stop();
+                  Navigator.of(ctx).pop();
+                },
+                child: Text(isBn ? 'কার্টে যোগ করুন' : 'Add to Cart'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (spoken.trim().isEmpty || !mounted) return;
+    final lower = spoken.toLowerCase();
+    final products = ref.read(productProvider).products;
+    var added = 0;
+    for (final p in products) {
+      if (lower.contains(p.name.toLowerCase())) {
+        _addProduct(p);
+        added++;
+      }
+    }
+    _showMessage(
+      added > 0
+          ? (isBn
+              ? '$addedটি পণ্য কার্টে যোগ হয়েছে'
+              : 'Added $added item(s) to cart')
+          : (isBn
+              ? '"$spoken" থেকে কোনো পণ্য মেলেনি'
+              : 'No matching product for "$spoken"'),
+      isError: added == 0,
+    );
   }
 
   Widget _cartItem(_SaleCartLine line) {
