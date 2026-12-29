@@ -867,6 +867,79 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
     );
   }
 
+  Future<void> _editByPieces(_SaleCartLine line) async {
+    final isBn = ref.read(appLocalizationsProvider).isBn;
+    final piecesCtrl = TextEditingController();
+    final perPackCtrl = TextEditingController(text: '10');
+    final ratio = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isBn
+              ? '${line.product.name} — পিস থেকে ${line.product.unit}'
+              : '${line.product.name} — Pieces to ${line.product.unit}',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: piecesCtrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: isBn ? 'কত পিস বিক্রি?' : 'Pieces sold',
+                hintText: isBn ? 'যেমন: ৩' : 'e.g. 3',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: perPackCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: isBn
+                    ? '১ ${line.product.unit}-এ কত পিস?'
+                    : 'Pieces per ${line.product.unit}',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(isBn ? 'বাতিল' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final pieces = double.tryParse(piecesCtrl.text.trim()) ?? 0;
+              final perPack = double.tryParse(perPackCtrl.text.trim()) ?? 0;
+              if (pieces > 0 && perPack > 0) {
+                Navigator.of(ctx).pop(pieces / perPack);
+              } else {
+                Navigator.of(ctx).pop();
+              }
+            },
+            child: Text(isBn ? 'সেট করুন' : 'Apply'),
+          ),
+        ],
+      ),
+    );
+    piecesCtrl.dispose();
+    perPackCtrl.dispose();
+    if (ratio == null || ratio <= 0 || !mounted) return;
+    final stockCents = _toQuantityCents(line.product.availableStock);
+    final calculatedCents = (ratio * 100).round();
+    final clamped = calculatedCents.clamp(1, stockCents > 0 ? stockCents : 1);
+    setState(() {
+      _cart[line.product.id] = _SaleCartLine(
+        product: line.product,
+        quantityCents: clamped,
+      );
+    });
+    _syncDefaultPaidAmount();
+  }
+
   Future<void> _editByAmount(_SaleCartLine line) async {
     final isBn = ref.read(appLocalizationsProvider).isBn;
     final ctrl = TextEditingController();
@@ -1057,6 +1130,15 @@ class _CreateSaleScreenState extends ConsumerState<CreateSaleScreen> {
                 ],
               ),
             ),
+            if (!isLibrary && line.product.sellingPrice > 0)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: ref.read(appLocalizationsProvider).isBn
+                    ? 'পিস → পাতা/প্যাক'
+                    : 'Piece to Strip/Pack',
+                onPressed: () => _editByPieces(line),
+                icon: const Icon(Icons.medication_outlined, size: 20),
+              ),
             if (!isLibrary && line.product.sellingPrice > 0)
               IconButton(
                 visualDensity: VisualDensity.compact,

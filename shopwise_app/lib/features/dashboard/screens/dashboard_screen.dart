@@ -93,6 +93,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (summary == null) return;
     final shopType = ref.read(shopTypeProvider);
     final dailyReport = ref.read(reportsProvider).summary;
+    final now = DateTime.now();
+    final overdueBakiCount = ref.read(customerProvider).customers.where((c) {
+      if (!c.hasDue) return false;
+      final refDate = c.lastPaymentAt ?? c.updatedAt;
+      return now.difference(refDate).inDays >= 7;
+    }).length;
     await NotificationService.instance.syncBusinessReminders(
       summary,
       hasDues: ref.read(customerProvider).customers.any((c) => c.hasDue),
@@ -100,6 +106,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           shopType != ShopType.stationery && shopType != ShopType.library,
       todaySales: dailyReport?.totalSalesAmount ?? 0,
       todayDue: dailyReport?.totalDueAmount ?? 0,
+      overdueBakiCount: overdueBakiCount,
     );
     debugPrint(
       'Checking notification triggers: shopType=$shopType, '

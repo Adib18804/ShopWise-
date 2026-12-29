@@ -99,6 +99,7 @@ class NotificationService {
     required bool checkExpiry,
     double todaySales = 0,
     double todayDue = 0,
+    int overdueBakiCount = 0,
   }) async {
     if (!_initialised || kIsWeb) return;
     try {
@@ -111,6 +112,7 @@ class NotificationService {
       }
       await _plugin.cancel(10);
       await _plugin.cancel(11);
+      await _plugin.cancel(12);
       final ids = <String>[];
       await prefs.setStringList(key, ids);
       final now = DateTime.now();
@@ -150,6 +152,14 @@ class NotificationService {
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
+      if (overdueBakiCount > 0) {
+        await _show(
+          id: 12,
+          title: '৭+ দিনের বকেয়া রিমাইন্ডার',
+          body:
+              '$overdueBakiCount জন গ্রাহকের বাকি ৭+ দিন ধরে বকেয়া আছে—WhatsApp রিমাইন্ডার পাঠান।',
+        );
+      }
       if (!checkExpiry) return;
       var scheduled = 0;
       for (final alert in summary.expiryAlerts) {
